@@ -76,7 +76,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   button: {
     padding: 10,
     borderRadius: 20,
-    backgroundColor: '#ffffff22',
+    backgroundColor: '#ffffffba',
   },
   buttonSmall: {
     padding: 6,
