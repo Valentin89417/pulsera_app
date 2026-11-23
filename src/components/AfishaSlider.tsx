@@ -5,7 +5,8 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Dimensions,
+  useWindowDimensions,
+  Platform,
   Image,
   Linking,
 } from 'react-native';
@@ -17,13 +18,21 @@ import { AfishaBanner } from '../types/content';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const BANNER_HEIGHT = Math.round(SCREEN_WIDTH * 9 / 16);
+// Баннер выходит за горизонтальные отступы ленты главной — на всю ширину экрана
+const CONTENT_PADDING = 16;
+// Пропорция баннера 16:9 (такую же рекомендуется загружать в админке)
+const BANNER_ASPECT_RATIO = 16 / 9;
 
 export function AfishaSlider() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = createStyles(colors);
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+
+  // На широких экранах (веб) не даём баннеру съесть пол-экрана по высоте
+  const bannerHeight = Platform.OS === 'web'
+    ? Math.min(Math.round(screenWidth / BANNER_ASPECT_RATIO), Math.round(screenHeight * 0.5))
+    : Math.round(screenWidth / BANNER_ASPECT_RATIO);
 
   const [banners, setBanners] = useState<AfishaBanner[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -42,9 +51,9 @@ export function AfishaSlider() {
 
   const handleScroll = useCallback((event: any) => {
     const contentOffset = event.nativeEvent.contentOffset.x;
-    const index = Math.round(contentOffset / SCREEN_WIDTH);
+    const index = Math.round(contentOffset / screenWidth);
     setActiveIndex(index);
-  }, []);
+  }, [screenWidth]);
 
   const handleBannerPress = (banner: AfishaBanner) => {
     if (!banner.link_url) return;
@@ -67,20 +76,20 @@ export function AfishaSlider() {
         ref={flatListRef}
         data={banners}
         horizontal
-        snapToInterval={SCREEN_WIDTH}
+        snapToInterval={screenWidth}
         decelerationRate="fast"
         overScrollMode="never"
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={handleScroll}
         keyExtractor={(item) => item.id}
         getItemLayout={(_, index) => ({
-          length: SCREEN_WIDTH,
-          offset: SCREEN_WIDTH * index,
+          length: screenWidth,
+          offset: screenWidth * index,
           index,
         })}
         renderItem={({ item }) => (
           <TouchableOpacity
-            style={styles.bannerWrapper}
+            style={[styles.bannerWrapper, { width: screenWidth, height: bannerHeight }]}
             onPress={() => handleBannerPress(item)}
             activeOpacity={item.link_url ? 0.8 : 1}
           >
@@ -121,10 +130,10 @@ export function AfishaSlider() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     marginBottom: 20,
+    // Выходим за отступы ленты главной — баннер на всю ширину экрана
+    marginHorizontal: -CONTENT_PADDING,
   },
   bannerWrapper: {
-    width: SCREEN_WIDTH,
-    height: BANNER_HEIGHT,
     overflow: 'hidden',
   },
   bannerImage: {
