@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
+  Image,
   Platform,
   Keyboard,
   ViewInstance,
@@ -17,7 +18,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontAwesome } from '@expo/vector-icons';
 import { getContent, getCategories } from '../../services/api';
 import { ContentItem } from '../../types';
-import { DownloadButton } from '../../components/DownloadButton';
 import { AfishaSlider } from '../../components/AfishaSlider';
 import { WeekCalendar } from '../../components/WeekCalendar';
 import { DailyCard } from '../../components/DailyCard';
@@ -25,6 +25,11 @@ import { useTheme } from '../../hooks/useTheme';
 import { useAdmin } from '../../hooks/useAuth';
 import { ThemeColors } from '../../utils/themeColors';
 import { isScheduled } from '../../utils/contentPublish';
+import { getContentCoverUrl } from '../../utils/gallery';
+
+// Плотная сетка «Свежее»: узкие поля экрана и небольшой зазор между плитками
+const PAGE_PADDING = 8;
+const PIN_GAP = 8;
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
@@ -49,88 +54,98 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 6,
   },
   list: {
-    paddingHorizontal: 16,
+    paddingHorizontal: PAGE_PADDING,
     paddingBottom: 20,
   },
   row: {
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
+    gap: PIN_GAP,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    width: '48%',
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
+  // Плитка «Свежее»: без рамки, обложка во всю ширину, текст на фоне страницы
+  pin: {
+    flex: 1,
+    maxWidth: '49%',
+    marginBottom: 12,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  cardBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 1,
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    marginLeft: 8,
-  },
-  cardType: {
-    fontSize: 24,
-  },
-  premiumBadge: {
+  pinMedia: {
+    width: '100%',
+    aspectRatio: 4 / 5,
+    borderRadius: 12,
+    overflow: 'hidden',
     backgroundColor: colors.primaryAlpha13,
+  },
+  pinImage: {
+    width: '100%',
+    height: '100%',
+  },
+  // Заглушка для материалов без фото: иконка типа и категория
+  pinPlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  pinPlaceholderText: {
+    fontSize: 10,
+    letterSpacing: 1,
+    fontWeight: '600',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    textAlign: 'center',
+  },
+  pinBadge: {
+    position: 'absolute',
+    top: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  premiumText: {
-    color: colors.primary,
+  pinBadgeScheduled: {
+    left: 8,
+  },
+  pinBadgePremium: {
+    right: 8,
+  },
+  pinBadgeText: {
     fontSize: 10,
     fontWeight: '600',
+    color: '#ffffff',
   },
-  scheduledBadge: {
-    backgroundColor: colors.gold + '22',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  scheduledText: {
+  pinBadgeGold: {
     color: colors.gold,
-    fontSize: 10,
-    fontWeight: '600',
   },
-  cardTitle: {
-    fontSize: 16,
+  pinTitle: {
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '600',
     color: colors.text,
-    marginBottom: 6,
+    marginTop: 8,
+    // Три строки — одинаковая высота плиток в ряду
+    minHeight: 60,
   },
-  cardDescription: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginBottom: 8,
-    lineHeight: 18,
-  },
-  cardFooter: {
-    marginTop: 4,
+  sectionHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
+    marginTop: 4,
+    marginBottom: 12,
   },
-  cardCategory: {
-    fontSize: 12,
-    color: colors.textMuted,
-    flexShrink: 1,
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: colors.text,
   },
-  cardActions: {
+  sectionLink: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+  },
+  sectionLinkText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.primary,
   },
   loader: {
     marginTop: 60,
@@ -138,10 +153,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   emptyContainer: {
     alignItems: 'center',
     marginTop: 60,
-  },
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: 12,
   },
   emptyText: {
     fontSize: 18,
@@ -171,11 +182,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: colors.text,
-    paddingHorizontal: 20,
     marginBottom: 12,
   },
   categoriesList: {
-    paddingHorizontal: 16,
     gap: 8,
   },
   categoryChip: {
@@ -317,67 +326,86 @@ export default function HomeScreen() {
     }
   };
 
-  // Рендер карточки контента
-  const renderContentCard = ({ item }: { item: ContentItem }) => (
-    <TouchableOpacity
-      style={styles.card}
-      onPress={() => router.push(`/content/${item.id}`)}
-      activeOpacity={0.7}
-    >
-      <View style={styles.cardHeader}>
-        <FontAwesome name={getTypeIcon(item.type) as any} size={24} color={colors.primary} />
-        <View style={styles.cardBadges}>
+  // Рендер плитки контента: обложка и заголовок
+  const renderContentCard = ({ item }: { item: ContentItem }) => {
+    const cover = getContentCoverUrl(item.content_data);
+    const typeIcon = getTypeIcon(item.type) as any;
+
+    return (
+      <TouchableOpacity
+        style={styles.pin}
+        onPress={() => router.push(`/content/${item.id}`)}
+        activeOpacity={0.8}
+      >
+        <View style={styles.pinMedia}>
+          {cover ? (
+            <Image source={{ uri: cover }} style={styles.pinImage} resizeMode="cover" />
+          ) : (
+            <View style={styles.pinPlaceholder}>
+              <FontAwesome name={typeIcon} size={26} color={colors.primary} />
+              {item.category ? (
+                <Text style={styles.pinPlaceholderText} numberOfLines={2}>{item.category}</Text>
+              ) : null}
+            </View>
+          )}
+
           {isAdmin && isScheduled(item) && (
-            <View style={styles.scheduledBadge}>
-              <Text style={styles.scheduledText} numberOfLines={1}>Запланировано</Text>
+            <View style={[styles.pinBadge, styles.pinBadgeScheduled]}>
+              <Text style={styles.pinBadgeText}>Запланировано</Text>
             </View>
           )}
           {item.is_premium && (
-            <View style={styles.premiumBadge}>
-              <Text style={styles.premiumText}>Премиум</Text>
+            <View style={[styles.pinBadge, styles.pinBadgePremium]}>
+              <Text style={[styles.pinBadgeText, styles.pinBadgeGold]}>Премиум</Text>
             </View>
           )}
         </View>
-      </View>
-      <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-      {item.description && (
-        <Text style={styles.cardDescription} numberOfLines={2}>{item.description}</Text>
-      )}
-      <View style={styles.cardFooter}>
-        <Text style={styles.cardCategory}>{item.category}</Text>
-        <View style={styles.cardActions}>
-          <DownloadButton item={item} size="small" />
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
 
-  // Рендер заголовка: афиша + категории
+        <Text style={styles.pinTitle} numberOfLines={3}>{item.title}</Text>
+      </TouchableOpacity>
+    );
+  };
+
+  // Рендер заголовка: афиша + категории + заголовок раздела «Свежее»
   const renderHeader = () => (
     <>
       <AfishaSlider />
       {categories.length > 0 && (
         <View style={styles.categoriesSection}>
           <Text style={styles.categoriesSectionTitle}>Популярные категории</Text>
-        <FlatList
-          data={categories}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoriesList}
-          keyExtractor={(item) => item.name}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={styles.categoryChip}
-              onPress={() => router.push({ pathname: '/(tabs)/catalog', params: { category: item.name } })}
-              activeOpacity={0.7}
-            >
-              <FontAwesome name="tag" size={12} color={colors.primary} />
-              <Text style={styles.categoryChipText}>{item.name}</Text>
-              <Text style={styles.categoryChipCount}>{item.count}</Text>
-            </TouchableOpacity>
-          )}
-        />
-      </View>
+          <FlatList
+            data={categories}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoriesList}
+            keyExtractor={(item) => item.name}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={styles.categoryChip}
+                onPress={() => router.push({ pathname: '/(tabs)/catalog', params: { category: item.name } })}
+                activeOpacity={0.7}
+              >
+                <FontAwesome name="tag" size={12} color={colors.primary} />
+                <Text style={styles.categoryChipText}>{item.name}</Text>
+                <Text style={styles.categoryChipCount}>{item.count}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        </View>
+      )}
+
+      {content.length > 0 && (
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Свежее</Text>
+          <TouchableOpacity
+            style={styles.sectionLink}
+            onPress={() => router.push('/(tabs)/catalog')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.sectionLinkText}>Весь каталог</Text>
+            <FontAwesome name="chevron-right" size={10} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
       )}
     </>
   );

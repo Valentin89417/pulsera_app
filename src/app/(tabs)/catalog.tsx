@@ -405,8 +405,10 @@ export default function CatalogScreen() {
     }
   };
 
+  // В каталоге обложка — только явная: кадр 21:9, а фото галереи бывают вертикальными
   const getImageUrl = (item: ContentItem): string | null => {
-    return (item.content_data as { image_url?: string })?.image_url || null;
+    const imageUrl = (item.content_data as { image_url?: string })?.image_url;
+    return typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : null;
   };
 
   const renderContentCard = ({ item }: { item: ContentItem }) => {

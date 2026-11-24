@@ -36,6 +36,18 @@ export const parseGalleryImages = (raw: unknown): GalleryImage[] => {
     .filter((item): item is GalleryImage => item !== null);
 };
 
+// Обложка для плитки в лентах: явная image_url, иначе первое фото галереи.
+// Позволяет показывать картинку там, где админ загрузил только фото статьи.
+export const getContentCoverUrl = (
+  contentData: Record<string, unknown> | null | undefined
+): string | null => {
+  const imageUrl = contentData?.image_url;
+  if (typeof imageUrl === 'string' && imageUrl.trim()) return imageUrl.trim();
+
+  const gallery = parseGalleryImages(contentData?.images);
+  return gallery[0]?.url ?? null;
+};
+
 // Что видит пользователь: с доступом — платный набор (если есть), иначе обычный
 export const getVisibleGallery = (
   contentData: Record<string, unknown> | null | undefined,

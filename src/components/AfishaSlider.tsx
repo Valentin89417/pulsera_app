@@ -19,7 +19,7 @@ import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
 
 // Баннер выходит за горизонтальные отступы ленты главной — на всю ширину экрана
-const CONTENT_PADDING = 16;
+const CONTENT_PADDING = 8;
 // Пропорция баннера 16:9 (такую же рекомендуется загружать в админке)
 const BANNER_ASPECT_RATIO = 16 / 9;
 
