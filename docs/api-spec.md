@@ -13,10 +13,11 @@
 | Профиль | `getProfile`, `updateProfile` |
 | Контент | `getContent`, `getContentById`, `getCategories`, `createContent`, `updateContent`, `deleteContent`, `getExistingContentIds` |
 | Прогресс / закладки | `getUserProgress`, `updateUserProgress`, `addBookmark`, `removeBookmark`, `isBookmarked`, `getUserBookmarks` |
-| Комментарии | `getContentComments`, `addComment`, `getAllComments`, `updateComment`, `deleteComment`, `getCommentAuthorId` |
+| Комментарии | `getContentComments`, `addComment`, `getAllComments`, `updateComment`, `deleteComment` |
 | Чат с автором | `getChatMessages`, `sendChatMessage`, `editChatMessage`, `deleteChatMessage`, `getAdminChatUsers`, `getAdminChatMessages`, `markChatAsRead`, `markAuthorMessagesAsRead`, `deleteChat`, `exportChatToMarkdown`, `shareChatAsMarkdown` |
 | «Пожужжим» | `getCommunityMessages`, `sendCommunityMessage`, `editCommunityMessage`, `deleteCommunityMessage` |
-| Подписка / пользователи | `getUserSubscription`, `isSubscriptionActive`, `getAllUsers`, `updateUserRole`, `updateUserSubscription`, `getAllUserIds`, `getUserNotificationPrefs` |
+| Подписка / пользователи | `getUserSubscription`, `isSubscriptionActive`, `getAllUsers`, `updateUserRole`, `updateUserSubscription` |
+| Присутствие | `updatePresence(userId, screen)` — `active_screen` + `last_active_at` для серверной фильтрации push |
 | Статьи для `@`-ссылок | `getPopularArticles`, `searchArticles` |
 | Афиша | `getActiveBanners`, `getAllBanners`, `createAfishaBanner`, `updateAfishaBanner`, `deleteAfishaBanner`, `reorderAfishaBanners` |
 | Настройки | `getSetting`, `setSetting` (таблица `app_settings`, RLS admin-only — см. database-schema.md) |
@@ -51,15 +52,20 @@
   (`checkWpServerReachable`, таймаут 10 с).
 - Лимиты — на стороне хостинга (`client_max_body_size`, `upload_max_filesize`), не Supabase.
 
-## 3. Expo Push API
+## 3. Push-уведомления
 
-- `POST https://exp.host/--/api/v2/push/send` — отправка уведомлений с клиента
-  (`src/services/notifications.ts`).
-- Батчинг: буфер на пользователя, отправка через 30 с для чатов; для статей — сразу.
-- `notifyNewContent(contentId, title)` — рассылка «Новая публикация» тем, у кого включён
-  `notif_articles`. Вызывается при создании уже опубликованного материала и по кнопке
-  «Опубликовать и отправить push» для запланированных; для будущих дат не вызывается.
-- Push пропускается, если получатель на активном экране чата (ключ `slet-chat`).
+Отправка только с сервера — клиент не читает чужие токены и не зовёт Expo API.
+
+- **Очередь:** триггеры на `chat_messages`, `community_messages`, `comments` пишут в `push_queue` (миграция 023). Статьи добавляет Edge Function.
+- **Edge Function `push-send`** (`supabase/functions/push-send/index.ts`, `service_role`):
+  - `POST https://exp.host/--/api/v2/push/send`, пачки по 100;
+  - заголовок `x-push-secret` = `PUSH_CRON_SECRET`, `Authorization: Bearer $EXPO_ACCESS_TOKEN`;
+  - группировка по получателю и типу, «N новых уведомлений» + первые 3 текста;
+  - удаление токенов по `DeviceNotRegistered`, чистка очереди старше 7 дней;
+  - рассылка запланированных статей: `published_at <= now()` и `published_at_notified is null`.
+- **Расписание:** `pg_cron` + `pg_net` раз в 30 секунд, SQL — `supabase/cron/push-send.sql`, секрет — в Vault.
+- **Фильтры:** `notif_*` получателя; пропуск, если `active_screen` совпадает с типом и `last_active_at` свежее 2 минут.
+- **Клиент:** `registerForPushNotifications`, `savePushToken`, `removePushToken`, foreground-обработчик, `updatePresence`.
 
 ## 4. Соглашения
 

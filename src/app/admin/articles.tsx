@@ -12,7 +12,6 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { FontAwesome } from '@expo/vector-icons';
 import { getContent, deleteContent, updateContent } from '../../services/api';
-import { notifyNewContent } from '../../services/notifications';
 import { ContentItem } from '../../types';
 import { isScheduled, formatPublishLabel } from '../../utils/contentPublish';
 import { useTheme } from '../../hooks/useTheme';
@@ -85,7 +84,7 @@ export default function ArticlesScreen() {
   const handlePublishNow = (item: ContentItem) => {
     Alert.alert(
       'Опубликовать сейчас',
-      `«${item.title}» станет виден всем, подписчики получат push-уведомление.`,
+      `«${item.title}» станет виден всем, подписчики получат push-уведомление в течение минуты.`,
       [
         { text: 'Отмена', style: 'cancel' },
         {
@@ -100,7 +99,7 @@ export default function ArticlesScreen() {
               return;
             }
 
-            await notifyNewContent(item.id, item.title);
+            // Push рассылает сервер по cron — в течение 30 секунд
             await loadArticles();
           },
         },

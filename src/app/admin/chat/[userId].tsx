@@ -31,10 +31,11 @@ import {
   getProfile,
   getPopularArticles,
   searchArticles,
+  updatePresence,
   ArticleMention,
 } from '../../../services/api';
-import { batchSend } from '../../../services/notifications';
 import { useChatStore } from '../../../store/chatStore';
+import { useAuthStore } from '../../../store/authStore';
 import { ChatMessage } from '../../../types/user';
 import { ChatBubble } from '../../../components/ChatBubble';
 import { ArticleAutocomplete } from '../../../components/ArticleAutocomplete';
@@ -43,6 +44,7 @@ export default function AdminChatDialogScreen() {
   const router = useRouter();
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const { isAdmin } = useAdmin();
+  const { user } = useAuthStore();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { setActiveChatScreen } = useChatStore();
@@ -63,13 +65,17 @@ export default function AdminChatDialogScreen() {
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const loadMessagesRef = useRef<(() => Promise<void>) | null>(null);
 
-  // Установка активного экрана чата (для пропуска push-уведомлений)
+  // Установка активного экрана чата (сервер не шлёт push, пока он открыт)
   useEffect(() => {
     if (userId) {
       setActiveChatScreen(`admin-chat-${userId}`);
+      if (user) updatePresence(user.id, `admin-chat:${userId}`);
     }
-    return () => setActiveChatScreen(null);
-  }, [userId]);
+    return () => {
+      setActiveChatScreen(null);
+      if (user) updatePresence(user.id, null);
+    };
+  }, [userId, user?.id]);
 
   // Загрузка имени пользователя и аватара
   useEffect(() => {
@@ -183,14 +189,9 @@ export default function AdminChatDialogScreen() {
         }
         setEditingMessage(null);
       } else {
+        // Отправка от автора. Push пользователю отправит сервер:
+        // триггер на chat_messages ставит событие в push_queue.
         await sendChatMessage(userId, inputText.trim(), 'author');
-
-        // Отправляем push пользователю с батчингом
-        batchSend(userId, {
-          title: 'Дина Кануникова',
-          body: inputText.trim().slice(0, 100),
-          data: { screen: 'chat' },
-        }, 'chat');
       }
       setInputText('');
       setShowAutocomplete(false);

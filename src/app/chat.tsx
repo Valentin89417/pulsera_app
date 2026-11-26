@@ -20,8 +20,7 @@ import { useSubscription } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
 import { supabase } from '../services/supabase';
-import { getChatMessages, sendChatMessage, editChatMessage, deleteChatMessage, markAuthorMessagesAsRead, getPopularArticles, searchArticles, ArticleMention } from '../services/api';
-import { batchSend } from '../services/notifications';
+import { getChatMessages, sendChatMessage, editChatMessage, deleteChatMessage, markAuthorMessagesAsRead, getPopularArticles, searchArticles, updatePresence, ArticleMention } from '../services/api';
 import { useChatStore } from '../store/chatStore';
 import { ChatMessage } from '../types/user';
 import { ChatBubble } from '../components/ChatBubble';
@@ -30,7 +29,7 @@ import { ChatLockedScreen } from '../components/ChatLockedScreen';
 
 export default function ChatScreen() {
   const router = useRouter();
-  const { user, profile } = useAuthStore();
+  const { user } = useAuthStore();
   const { hasAccess } = useSubscription();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -43,7 +42,6 @@ export default function ChatScreen() {
   const [autocompleteQuery, setAutocompleteQuery] = useState('');
   const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
   const [authorAvatarUrl, setAuthorAvatarUrl] = useState<string | null>(null);
-  const [authorUserId, setAuthorUserId] = useState<string | null>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const flatListRef = useRef<FlatList>(null);
@@ -51,11 +49,15 @@ export default function ChatScreen() {
   const loadMessagesRef = useRef<(() => Promise<void>) | null>(null);
   const { setActiveChatScreen } = useChatStore();
 
-  // Установка активного экрана чата (для пропуска push-уведомлений)
+  // Установка активного экрана чата (сервер не шлёт push, пока экран открыт)
   useEffect(() => {
     setActiveChatScreen('chat');
-    return () => setActiveChatScreen(null);
-  }, []);
+    if (user) updatePresence(user.id, 'chat');
+    return () => {
+      setActiveChatScreen(null);
+      if (user) updatePresence(user.id, null);
+    };
+  }, [user?.id]);
 
   // Отслеживание клавиатуры
   useEffect(() => {
@@ -81,7 +83,6 @@ export default function ChatScreen() {
         .single();
       if (data) {
         if (data.avatar_url) setAuthorAvatarUrl(data.avatar_url);
-        setAuthorUserId(data.id);
       }
     };
     loadAuthorProfile();
@@ -191,18 +192,9 @@ export default function ChatScreen() {
         }
         setEditingMessage(null);
       } else {
-        // Отправка нового
+        // Отправка нового. Push автору отправит сервер: триггер на
+        // chat_messages ставит событие в push_queue.
         await sendChatMessage(user.id, inputText.trim(), 'user');
-
-        // Отправляем push автору (админу) с батчингом
-        if (authorUserId) {
-          const authorName = profile?.display_name || 'Пользователь';
-          batchSend(authorUserId, {
-            title: 'Дина Кануникова',
-            body: `${authorName}: ${inputText.trim().slice(0, 100)}`,
-            data: { screen: 'admin-chat', userId: user.id },
-          }, 'chat');
-        }
       }
       setInputText('');
       setShowAutocomplete(false);

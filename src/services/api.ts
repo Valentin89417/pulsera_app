@@ -1333,70 +1333,31 @@ export const shareChatAsMarkdown = async (userId: string, userName: string): Pro
 };
 
 // ============================================
-// УВЕДОМЛЕНИЯ — ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+// ПРИСУТСТВИЕ (для серверной фильтрации push)
 // ============================================
+// Сервер (Edge Function push-send) не присылает push о сообщении,
+// если получатель прямо сейчас на этом экране. Раньше это проверялось
+// по Zustand на устройстве отправителя и не работало.
 
-// Получить все ID пользователей (для массовой рассылки)
-export const getAllUserIds = async (): Promise<string[]> => {
+// screen: 'chat' | 'slet-chat' | 'admin-chat:<userId>' | null — любой другой экран
+export const updatePresence = async (
+  userId: string,
+  screen: string | null
+): Promise<void> => {
   try {
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('profiles')
-      .select('id');
+      .update({
+        active_screen: screen,
+        last_active_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
 
     if (error) {
-      console.error('Ошибка получения всех пользователей:', error.message);
-      return [];
+      console.error('Ошибка обновления присутствия:', error.message);
     }
-
-    return (data || []).map((p) => p.id);
   } catch (error) {
-    console.error('Неожиданная ошибка при получении пользователей:', error);
-    return [];
-  }
-};
-
-// Получить настройки уведомлений для списка пользователей
-export const getUserNotificationPrefs = async (
-  userIds: string[]
-): Promise<Array<{ id: string; notif_chat: boolean; notif_community: boolean; notif_articles: boolean; notif_comments: boolean }>> => {
-  if (userIds.length === 0) return [];
-
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, notif_chat, notif_community, notif_articles, notif_comments')
-      .in('id', userIds);
-
-    if (error) {
-      console.error('Ошибка получения настроек уведомлений:', error.message);
-      return [];
-    }
-
-    return data || [];
-  } catch (error) {
-    console.error('Неожиданная ошибка при получении настроек уведомлений:', error);
-    return [];
-  }
-};
-
-// Получить user_id автора комментария по parent_id
-export const getCommentAuthorId = async (commentId: string): Promise<string | null> => {
-  try {
-    const { data, error } = await supabase
-      .from('comments')
-      .select('user_id')
-      .eq('id', commentId)
-      .single();
-
-    if (error) {
-      console.error('Ошибка получения автора комментария:', error.message);
-      return null;
-    }
-
-    return data?.user_id || null;
-  } catch (error) {
-    console.error('Неожиданная ошибка при получении автора комментария:', error);
-    return null;
+    console.error('Неожиданная ошибка при обновлении присутствия:', error);
   }
 };
 

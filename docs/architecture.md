@@ -135,7 +135,7 @@ D:\pulsera_app\
 │       ├── upload.ts                  # Загрузка/удаление файлов в WordPress Media Library
 │       ├── storage.ts                 # Платформенный адаптер (localStorage / AsyncStorage)
 │       ├── offlineCache.ts            # Скачивание/чтение контента (expo-file-system)
-│       ├── notifications.ts           # Push-уведомления (register, send, batch)
+│       ├── notifications.ts           # Push: регистрация токена, foreground-обработчик
 │       ├── calendar.ts                # Парсинг iCal, форматирование дат
 │       ├── quietQuestion.ts           # Сроки «Тихого вопроса» (7 дней, окно правки 2 часа)
 │       ├── contentPublish.ts          # Отложенная публикация: разбор/формат даты, isScheduled
@@ -145,6 +145,10 @@ D:\pulsera_app\
 │       └── markdownStyles.ts          # Стили Markdown + processCheckboxes()
 │
 └── supabase/
+    ├── functions/
+    │   └── push-send/index.ts       # Рассылка очереди push + запланированные статьи
+    ├── cron/
+    │   └── push-send.sql            # pg_cron + pg_net: вызов функции раз в 30 с
     └── migrations/
         ├── 001_initial_schema.sql     # Начальная схема (profiles, content, comments, etc.)
         ├── 002_add_roles.sql          # Роли (admin/user)
@@ -167,7 +171,8 @@ D:\pulsera_app\
         ├── 019_quiet_question_views.sql # Представления ленты и доступных колод
         ├── 020_quiet_question_rls.sql # RLS «Тихого вопроса»
         ├── 021_app_settings_public_read.sql # Публичное чтение ключа calendar_url
-        └── 022_content_published_at.sql # Отложенная публикация (published_at + RLS)
+        ├── 022_content_published_at.sql # Отложенная публикация (published_at + RLS)
+        └── 023_push_queue.sql         # Очередь push, триггеры, присутствие, published_at_notified
 ```
 
 ## Ключевые решения
@@ -394,13 +399,33 @@ D:\pulsera_app\
 - Изображения карт загружаются в WordPress Media Library (`pickImageFiles` + `uploadFile`).
 
 ### Push-уведомления
-- Механизм: Expo Push API (отправка с клиента)
-- Батчинг: 30 сек для chat/«Пожужжим», immediate для articles
-- Проверка online/offline: `last_community_active > 5 мин`
-- In-chat detection: push пропускается если получатель на экране чата (ключ `slet-chat` для «Пожужжима»)
-- 4 отдельных настройки: чат, «Пожужжим», статьи, комментарии
-- Токены: таблица `push_tokens`, сохранение при login/signup, удаление при logout
+- Отправка **только с сервера**: клиент не читает чужие токены и не зовёт Expo Push API
+- Схема: триггеры БД → `push_queue` → `pg_cron` (30 с) + `pg_net` → Edge Function `push-send` (`service_role`) → Expo Push API
+- Батчинг: одна группа на получателя и тип за запуск; несколько событий → «N новых уведомлений» + первые 3 текста
+- Пачки по 100 сообщений за запрос к Expo (лимит API)
+- Мёртвые токены (`DeviceNotRegistered`) удаляются из `push_tokens` автоматически
+- Очередь чистится через 7 дней
+- 4 отдельных настройки: чат, «Пожужжим», статьи, комментарии — проверяются и в триггере, и в функции
+- Токены: таблица `push_tokens`, сохранение при login/signup, удаление при logout; RLS «только свои»
 - Динамический импорт expo-notifications (Expo Go совместимость)
+
+**События:**
+
+| Событие | Кто получает | Фильтр | Задержка |
+|---|---|---|---|
+| Новая публикация (создана с прошедшей датой) | все с `notif_articles` | `notif_articles` | до 30 с |
+| Запланированная статья дошла до `published_at` | все с `notif_articles` | `notif_articles` | до 30 с |
+| «Опубликовать и отправить push» (`admin/articles.tsx`) | все с `notif_articles` | `notif_articles` | до 30 с |
+| Пользователь написал автору | первый admin | `notif_chat` | до 30 с |
+| Автор ответил пользователю | владелец переписки | `notif_chat` | до 30 с |
+| Сообщение в «Пожужжиме» | все, кроме отправителя | `notif_community` | до 30 с |
+| Ответ на комментарий | автор родительского комментария | `notif_comments` | до 30 с |
+
+**Присутствие:** клиент пишет `profiles.active_screen` и `last_active_at` при входе в чат, выходе из него и heartbeat раз в минуту (`_layout.tsx`). Если получатель на этом экране и активен меньше 2 минут, push не отправляется. Так исправлен прежний баг, когда проверялся экран **отправителя**.
+
+- `data.screen` (`content`, `chat`, `admin-chat`, `slet-chat`) пока не обрабатывается — перехода по тапу нет (план, п. 1.2)
+- `last_community_active` из 013 больше не используется для push — остался в схеме исторически
+- Cron и секреты: `supabase/cron/push-send.sql`, `PUSH_CRON_SECRET`, `EXPO_ACCESS_TOKEN`
 
 ### Настройки профиля
 - Объединённый экран: профиль + настройки приложения

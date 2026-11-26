@@ -6,7 +6,9 @@ import storage from '../utils/storage';
 import { useAuthStore } from '../store/authStore';
 import { useThemeStore } from '../store/themeStore';
 import { useDownloadStore } from '../store/downloadStore';
+import { useChatStore } from '../store/chatStore';
 import { setupNotificationListeners } from '../services/notifications';
+import { updatePresence } from '../services/api';
 
 const ONBOARDING_KEY = '@pulsera_onboarding_done';
 
@@ -38,6 +40,28 @@ export default function RootLayout() {
     });
     return () => subscription.remove();
   }, [user]);
+
+  // Heartbeat присутствия: сервер не шлёт push о сообщении, если
+  // человек прямо сейчас на этом экране (см. Edge Function push-send).
+  useEffect(() => {
+    if (!user) return;
+
+    const syncPresence = () => {
+      updatePresence(user.id, useChatStore.getState().activeChatScreen);
+    };
+
+    syncPresence();
+    const interval = setInterval(syncPresence, 60_000);
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') syncPresence();
+    });
+
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [user?.id]);
 
   const checkOnboarding = async () => {
     try {

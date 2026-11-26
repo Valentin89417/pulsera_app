@@ -26,8 +26,9 @@
 | `020_quiet_question_rls.sql` | RLS «Тихого вопроса» |
 | `021_app_settings_public_read.sql` | Публичное чтение только `calendar_url` |
 | `022_content_published_at.sql` | Отложенная публикация: `content.published_at` + новая политика SELECT |
+| `023_push_queue.sql` | Серверная рассылка push: очередь, триггеры, присутствие, `published_at_notified` |
 
-Все миграции 001–021 применены в Supabase. `022_content_published_at.sql` создана, но требует применения (SQL Editor).
+Все миграции 001–023 применены в Supabase.
 
 ---
 
@@ -48,7 +49,9 @@
 | notif_community | boolean | Push о «Пожужжиме» (013) |
 | notif_articles | boolean | Push о новых статьях (013) |
 | notif_comments | boolean | Push о комментариях (013) |
-| last_community_active | timestamptz | Последняя активность в «Пожужжиме» — чтобы не пушить тем, кто на экране (013) |
+| last_community_active | timestamptz | Последняя активность в «Пожужжиме» (013). Больше не используется для push |
+| last_active_at | timestamptz | Когда приложение последний раз было активно (023). Обновляется heartbeat раз в минуту |
+| active_screen | text | Открытый экран: `chat`, `slet-chat`, `admin-chat:<userId>`, `NULL` (023). По нему сервер пропускает push |
 | created_at | timestamptz | Дата создания |
 
 ### content
@@ -63,6 +66,7 @@
 | is_premium | boolean | Платный ли контент |
 | subscription_tier | text | Минимальный тариф: `free` / `path` / `awakening` |
 | published_at | timestamptz | Дата публикации (022). Пока в будущем — материал видит только admin |
+| published_at_notified | timestamptz | Когда push о публикации разослан (023). NULL — ещё не разослан |
 | created_at | timestamptz | Дата создания |
 
 **Отложенная публикация:** `published_at` задаётся в форме статьи (`ДД.ММ.ГГГГ ЧЧ:ММ`, хранится в UTC). У записей, созданных до миграции 022, `published_at = created_at`. Сортировка ленты — по `published_at DESC`.
@@ -271,6 +275,33 @@
 | Операция | Политика |
 |----------|----------|
 | ALL | Только свои токены (`auth.uid() = user_id`) |
+
+Клиент пишет и удаляет только свои токены. Читать чужие ему не нужно: рассылка идёт из Edge Function под `service_role` (см. `push_queue`).
+
+### push_queue (023)
+| Операция | Политика |
+|----------|----------|
+| ALL | Политик нет — доступ только у `service_role` |
+
+Очередь push-уведомлений. Заполняется триггерами `SECURITY DEFINER` на `chat_messages`, `community_messages`, `comments`; статьи добавляет Edge Function по cron. Клиенту таблица недоступна.
+
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| id | uuid (PK) | Идентификатор записи |
+| user_id | uuid | Получатель (`auth.users`) |
+| type | text | `chat` / `community` / `articles` / `comments` — совпадает с `profiles.notif_*` |
+| title / body | text | Текст уведомления |
+| data | jsonb | Куда вести по тапу: `screen`, `contentId`, `userId` |
+| created_at | timestamptz | Когда событие попало в очередь |
+| sent_at | timestamptz | Когда разослано. NULL — ждёт отправки |
+
+**Триггеры 023:**
+
+| Триггер | Событие | Получатель |
+|---------|---------|------------|
+| `push_on_chat_message` | INSERT `chat_messages` | `sender = 'user'` → первый admin; `sender = 'author'` → владелец переписки |
+| `push_on_community_message` | INSERT `community_messages` | Все, кроме отправителя, с `notif_community` |
+| `push_on_comment` | INSERT `comments` | Автор родительского комментария, если ответил не он |
 
 ### afisha_banners (015)
 | Операция | Политика |

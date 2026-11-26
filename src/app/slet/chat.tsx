@@ -22,11 +22,10 @@ import {
   sendCommunityMessage,
   editCommunityMessage,
   deleteCommunityMessage,
+  updatePresence,
   ArticleMention,
   CommunityMessageWithProfile,
-  getAllUserIds,
 } from '../../services/api';
-import { batchSend, updateLastCommunityActive } from '../../services/notifications';
 import { useChatStore } from '../../store/chatStore';
 import { CommunityChatBubble } from '../../components/CommunityChatBubble';
 import { ArticleAutocomplete } from '../../components/ArticleAutocomplete';
@@ -51,7 +50,7 @@ function formatDateSeparator(dateStr: string): string {
 // Чат «Пожужжим» — бывший чат сообщества, теперь раздел «Слёта»
 export default function PozhuzhimScreen() {
   const router = useRouter();
-  const { user, profile } = useAuthStore();
+  const { user } = useAuthStore();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { setActiveChatScreen } = useChatStore();
@@ -68,14 +67,15 @@ export default function PozhuzhimScreen() {
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const loadMessagesRef = useRef<(() => Promise<void>) | null>(null);
 
-  // Установка активного экрана «Пожужжим» + обновление timestamp активности
+  // Установка активного экрана «Пожужжим» (сервер не шлёт push, пока он открыт)
   useEffect(() => {
     setActiveChatScreen('slet-chat');
-    if (user) {
-      updateLastCommunityActive(user.id);
-    }
-    return () => setActiveChatScreen(null);
-  }, []);
+    if (user) updatePresence(user.id, 'slet-chat');
+    return () => {
+      setActiveChatScreen(null);
+      if (user) updatePresence(user.id, null);
+    };
+  }, [user?.id]);
 
   // Загрузка сообщений
   const loadMessages = useCallback(async () => {
@@ -168,22 +168,9 @@ export default function PozhuzhimScreen() {
         }
         setEditingMessage(null);
       } else {
+        // Отправка нового. Push остальным участникам отправит сервер:
+        // триггер на community_messages ставит события в push_queue.
         await sendCommunityMessage(user.id, inputText.trim());
-
-        // Отправляем push всем пользователям кроме отправителя (с батчингом)
-        const allUserIds = await getAllUserIds();
-        const otherUserIds = allUserIds.filter((id) => id !== user.id);
-
-        const senderName = profile?.display_name || 'Пользователь';
-        const preview = inputText.trim().slice(0, 80);
-
-        for (const recipientId of otherUserIds) {
-          batchSend(recipientId, {
-            title: 'Пожужжим',
-            body: `${senderName}: ${preview}`,
-            data: { screen: 'slet-chat' },
-          }, 'community');
-        }
       }
       setInputText('');
       setShowAutocomplete(false);

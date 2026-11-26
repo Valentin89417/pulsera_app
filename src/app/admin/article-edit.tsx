@@ -14,7 +14,6 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { FontAwesome } from '@expo/vector-icons';
 import { getContentById, createContent, updateContent } from '../../services/api';
-import { notifyNewContent } from '../../services/notifications';
 import { ContentItem, ContentType, GalleryImage } from '../../types';
 import { pickFile, pickImageFiles, uploadFile, UploadFileType } from '../../utils/upload';
 import { MarkdownEditor } from '../../components/MarkdownEditor';
@@ -382,13 +381,9 @@ export default function ArticleEditScreen() {
         if (result) {
           console.log('[SAVE] created content_data:', result.content_data);
 
-          // Push только если материал уже опубликован: о запланированном
-          // уведомлять нельзя — пользователь не найдёт его в ленте.
-          // Для запланированного есть кнопка в «Управлении статьями».
-          if (publishedAt.getTime() <= Date.now()) {
-            await notifyNewContent(result.id, title.trim());
-          }
-
+          // Push подписчикам рассылает сервер: Edge Function по cron
+          // находит материалы с наступившей published_at и ставит их
+          // в очередь. Запланированные уйдут сами в момент публикации.
           Alert.alert('Готово', 'Статья создана', [
             { text: 'OK', onPress: () => router.back() },
           ]);
