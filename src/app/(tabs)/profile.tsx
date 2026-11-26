@@ -181,7 +181,7 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       {/* Версия */}
-      <Text style={[styles.version, { color: colors.textMuted }]}>Pulsera v1.0.0</Text>
+      <Text style={[styles.version, { color: colors.textMuted }]}>Pulsera v1.0.001</Text>
     </ScrollView>
   );
 }

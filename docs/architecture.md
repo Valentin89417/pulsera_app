@@ -257,6 +257,7 @@ D:\pulsera_app\
 
 ### Сборка APK (EAS Build)
 - Профили в `eas.json`: `preview` (APK, internal) и `production` (app-bundle)
+- Версия приложения — `expo.version` в `app.json` (`1.0.001`), дублируется в `package.json` и в подписи профиля (`Pulsera v1.0.001`). Третья цифра — счётчик сборок с ведущими нулями
 - Команда: `eas build -p android --profile preview` (флага `--non-interactive` достаточно, остальное берётся из конфига)
 - Переменные окружения (Supabase, WordPress) подтягиваются из environment `preview` на EAS, локальный `.env` в сборку не попадает
 - `android/` и `ios/` в `.gitignore` — проект managed, EAS генерирует нативные папки сам
