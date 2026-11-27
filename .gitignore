@@ -25,6 +25,15 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Firebase
+# Приватный ключ сервисного аккаунта живёт в Expo/EAS, не в git
+*firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
+# Конфиг Firebase: в git не храним, но в сборку EAS он попадает
+# через .easignore (строка !google-services.json) — иначе APK
+# останется без FCM и не получит push-токен
+google-services.json
+
 # Metro
 .metro-health-check*
 

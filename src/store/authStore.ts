@@ -9,7 +9,7 @@ import { friendlyAuthError, isNetworkError, NETWORK_MESSAGE } from '../utils/net
 // Регистрация push-токена для текущего пользователя
 const registerPushToken = async (userId: string) => {
   try {
-    const token = await registerForPushNotifications();
+    const { token } = await registerForPushNotifications();
     if (token) {
       await savePushToken(userId, token);
     }

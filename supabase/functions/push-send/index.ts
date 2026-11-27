@@ -29,6 +29,23 @@ const QUEUE_RETENTION_DAYS = 7;
 // Через сколько профиль считается «не в приложении»
 const PRESENCE_TTL_MS = 2 * 60 * 1000;
 
+// Канал Android создаёт клиент (src/services/notifications.ts).
+// Без channelId на Android 8+ уведомление может прийти тихо.
+const ANDROID_CHANNEL_ID = 'default';
+
+// Ошибки, при которых повтор имеет смысл: неверные ключи Expo/Firebase
+// или лимит частоты. Такие записи не помечаем отправленными, иначе после
+// починки креденшелов события уже не вернуть.
+const RETRYABLE_TICKET_ERRORS = new Set([
+  'InvalidCredentials',
+  'MismatchSenderId',
+  'MessageRateExceeded',
+]);
+
+// Дольше этого срока записи с повторяемой ошибкой не держим —
+// иначе очередь будет вечно упираться в ту же проблему
+const RETRY_WINDOW_MS = 30 * 60 * 1000;
+
 type PushType = 'chat' | 'community' | 'articles' | 'comments';
 
 interface QueueRow {
@@ -58,6 +75,8 @@ interface ExpoMessage {
   body: string;
   data?: Record<string, unknown>;
   priority: 'high';
+  // Android: канал, созданный клиентом; на iOS Expo поле игнорирует
+  channelId?: string;
 }
 
 interface PendingMessage {
@@ -293,6 +312,11 @@ Deno.serve(async (req: Request) => {
 
   const rows = (queue ?? []) as QueueRow[];
 
+  // Возраст записи нужен, чтобы решить, повторять ли отправку
+  const createdById = new Map<string, number>(
+    rows.map((row) => [row.id, new Date(row.created_at).getTime()])
+  );
+
   if (rows.length === 0) {
     return new Response(
       JSON.stringify({ ok: true, contentEnqueued, processed: 0, messages: 0, skippedGroups: 0 }),
@@ -383,6 +407,7 @@ Deno.serve(async (req: Request) => {
           body: payload.body,
           data: payload.data,
           priority: 'high',
+          channelId: ANDROID_CHANNEL_ID,
         },
         rowIds,
         token,
@@ -425,15 +450,33 @@ Deno.serve(async (req: Request) => {
 
       failed += 1;
 
+      const errorCode = ticket.details?.error;
+
       // Токен от удалённой сборки или после переустановки — вычищаем
-      if (ticket.details?.error === 'DeviceNotRegistered') {
+      if (errorCode === 'DeviceNotRegistered') {
         deadTokens.add(item.token);
       }
 
-      // Остальные ошибки Expo (например, неверный формат токена)
-      // повторять бессмысленно — считаем попытку сделанной
-      item.rowIds.forEach((id) => sentRowIds.add(id));
-      console.error('[push-send] Expo ticket error:', ticket.message, ticket.details?.error);
+      // Неверные ключи Expo/Firebase и лимит частоты — не вина события:
+      // пока запись моложе окна повтора, оставляем её в очереди
+      const retryable = errorCode ? RETRYABLE_TICKET_ERRORS.has(errorCode) : false;
+      const now = Date.now();
+
+      item.rowIds.forEach((id) => {
+        const created = createdById.get(id) ?? 0;
+        const tooOld = !created || now - created > RETRY_WINDOW_MS;
+
+        if (!retryable || tooOld) {
+          sentRowIds.add(id);
+        }
+      });
+
+      console.error(
+        '[push-send] Expo ticket error:',
+        ticket.message,
+        errorCode,
+        retryable ? '(повторим позже)' : ''
+      );
     });
   }
 

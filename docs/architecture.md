@@ -264,6 +264,7 @@ D:\pulsera_app\
 - Версии нативных модулей должны совпадать с `node_modules/expo/bundledNativeModules.json`: в SDK 58 это `react-native-worklets 0.13.0` + `react-native-reanimated 4.7.1`. Пин `worklets@0.12.2` (peer RN 0.83–0.87) ронял `npm ci` на EAS за 3 секунды
 - Расхождения не прятать через `expo.install.exclude` — проверять `npx expo install --check` и `npm ci --dry-run --include=dev` (EAS использует `npm ci --include=dev` на npm 10)
 - Подпись: keystore `Build Credentials b5DZq2glvf`, новые APK ставятся поверх без удаления (versionCode не меняется)
+- Android push: `google-services.json` в корне — в git не хранится, в сборку попадает через `.easignore` (`!google-services.json`); сервисный ключ Firebase — в Expo Credentials (FCM V1). Меняются ключи — нужна новая сборка
 
 ### Чат с автором
 - Telegram-стиль: сообщения пользователя справа, автора слева
@@ -409,6 +410,19 @@ D:\pulsera_app\
 - 4 отдельных настройки: чат, «Пожужжим», статьи, комментарии — проверяются и в триггере, и в функции
 - Токены: таблица `push_tokens`, сохранение при login/signup, удаление при logout; RLS «только свои»
 - Динамический импорт expo-notifications (Expo Go совместимость)
+
+**Android: Firebase (FCM)**
+
+- В корне проекта `google-services.json` (Firebase-проект `pulsera-a8368`, package `ru.pulsera.app`), в `app.json` — `android.googleServicesFile`. Без файла приложение не получает FCM-токен, и `getExpoPushTokenAsync()` падает — внешне это выглядит как пустая `push_tokens` без ошибок в UI.
+- `google-services.json` в git не хранится (`.gitignore`), но обязан попадать в сборку: `.easignore` повторяет `.gitignore` и заканчивается строкой `!google-services.json`. Без неё EAS выкинет файл из архива, и APK снова останется без FCM.
+- Сервисный ключ Firebase (Service accounts → *Generate new private key*) загружен в Expo: Project settings → Credentials → Android → **FCM V1 service account key**. В git не попадает (`*firebase-adminsdk*.json` в `.gitignore`). Без ключа Expo отвечает `InvalidCredentials` — push не уходит, хотя токены есть.
+- Канал уведомлений `default` создаётся на клиенте (`setNotificationChannelAsync`, `importance: MAX`); сервер передаёт `channelId: 'default'`. Без канала Android 8+ может показать уведомление тихо.
+- После смены ключей или `google-services.json` нужна **новая сборка APK** — конфиг Firebase компилируется в приложение.
+
+**Диагностика**
+
+- Результат регистрации (`permission`, `projectId`, `token`, текст ошибки) пишется в AsyncStorage (`@pulsera_push_diagnostics`). Долгое нажатие на версию в профиле показывает его в алерте — в release-сборке иначе причину не видно.
+- В `push-send` ошибки `InvalidCredentials`, `MismatchSenderId`, `MessageRateExceeded` не помечают запись отправленной 30 минут: после починки ключей push дойдёт со следующего запуска cron.
 
 **События:**
 

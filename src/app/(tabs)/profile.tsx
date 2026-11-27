@@ -5,6 +5,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useAuthStore } from '../../store/authStore';
 import { useSubscription, useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
+import { getPushDiagnostics } from '../../services/notifications';
 import { ThemeColors } from '../../utils/themeColors';
 
 // Экран профиля
@@ -33,6 +34,33 @@ export default function ProfileScreen() {
           },
         },
       ]
+    );
+  };
+
+  // Диагностика push: долгое нажатие на версию внизу профиля.
+  // В release-APK иначе не видно, почему не появился токен устройства.
+  const handleVersionLongPress = async () => {
+    const diagnostics = await getPushDiagnostics();
+
+    if (!diagnostics) {
+      Alert.alert('Push-диагностика', 'Регистрация токена ещё не запускалась');
+      return;
+    }
+
+    const token = diagnostics.token
+      ? `${diagnostics.token.slice(0, 24)}…${diagnostics.token.slice(-6)}`
+      : 'нет';
+
+    Alert.alert(
+      'Push-диагностика',
+      [
+        `Платформа: ${diagnostics.platform}`,
+        `Разрешение: ${diagnostics.permission ?? '—'}`,
+        `projectId: ${diagnostics.projectId ?? '—'}`,
+        `Токен: ${token}`,
+        `Ошибка: ${diagnostics.error ?? 'нет'}`,
+        `Обновлено: ${new Date(diagnostics.updatedAt).toLocaleString('ru-RU')}`,
+      ].join('\n')
     );
   };
 
@@ -180,8 +208,10 @@ export default function ProfileScreen() {
         <Text style={[styles.signOutText, { color: colors.error }]}>Выйти из аккаунта</Text>
       </TouchableOpacity>
 
-      {/* Версия */}
-      <Text style={[styles.version, { color: colors.textMuted }]}>Pulsera v1.0.001</Text>
+      {/* Версия. Долгое нажатие — Push-диагностика */}
+      <TouchableOpacity onLongPress={handleVersionLongPress} activeOpacity={0.6}>
+        <Text style={[styles.version, { color: colors.textMuted }]}>Pulsera v1.0.001</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }

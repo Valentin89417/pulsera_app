@@ -1,0 +1,61 @@
+# .easignore заменяет .gitignore при сборке в EAS.
+# Здесь — всё то же, что в .gitignore (файл должен повторять его целиком),
+# плюс то, что нужно вернуть в архив сборки.
+
+# Environment variables
+.env
+.env.local
+.env.production
+
+# IDE
+.idea
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Firebase
+*firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+supabase/.temp/
+
+# google-services.json в git не хранится, но нужен при сборке:
+# без него приложение не получает FCM-токен. Строка должна быть последней.
+!google-services.json
