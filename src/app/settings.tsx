@@ -9,6 +9,7 @@ import { updateProfile } from '../services/api';
 import { supabase } from '../services/supabase';
 import { uploadFile } from '../utils/upload';
 import { ThemeColors } from '../utils/themeColors';
+import { SCREEN_PADDING } from '../utils/layout';
 
 // Маска для телефона: +7 (XXX) XXX-XX-XX
 const formatPhone = (text: string): string => {
@@ -393,7 +394,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    padding: 16,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SCREEN_PADDING,
     paddingBottom: 40,
   },
   avatarSection: {

@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { ThemeColors } from '../../utils/themeColors';
+import { SCREEN_PADDING } from '../../utils/layout';
 import {
   getAllMakDecks,
   getAllMakCards,
@@ -596,7 +597,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: 20,
   },
   list: {
-    padding: 16,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SCREEN_PADDING,
     paddingBottom: 32,
   },
   hint: {

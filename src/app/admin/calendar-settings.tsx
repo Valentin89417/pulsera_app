@@ -14,6 +14,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { ThemeColors } from '../../utils/themeColors';
+import { SCREEN_PADDING } from '../../utils/layout';
 import { getSetting, setSetting } from '../../services/api';
 
 export default function CalendarSettingsScreen() {
@@ -56,7 +57,7 @@ export default function CalendarSettingsScreen() {
     section: {
       backgroundColor: colors.surface,
       borderRadius: 16,
-      marginHorizontal: 20,
+      marginHorizontal: SCREEN_PADDING,
       marginTop: 16,
       borderWidth: 1,
       borderColor: colors.cardBorder,

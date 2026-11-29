@@ -14,6 +14,7 @@ import { getUserBookmarks, getContentById } from '../services/api';
 import { ContentItem } from '../types';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
+import { SCREEN_PADDING } from '../utils/layout';
 
 function BookmarkItem({ item, onPress, colors }: { item: ContentItem; onPress: () => void; colors: ThemeColors }) {
   const getTypeIcon = (type: ContentItem['type']) => {
@@ -124,7 +125,7 @@ export default function BookmarksScreen() {
       color: colors.text,
     },
     list: {
-      paddingHorizontal: 20,
+      paddingHorizontal: SCREEN_PADDING,
       paddingBottom: 40,
     },
     emptyContainer: {

@@ -1,13 +1,15 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
+  ScrollView,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from 'expo-router/react-navigation';
@@ -21,6 +23,8 @@ import { useTheme } from '../../hooks/useTheme';
 import { useAdmin } from '../../hooks/useAuth';
 import { ThemeColors } from '../../utils/themeColors';
 import { getPublishDate, isScheduled } from '../../utils/contentPublish';
+import { getContentCoverUrl } from '../../utils/gallery';
+import { SCREEN_PADDING, CARD_GAP } from '../../utils/layout';
 
 const FILTERS: { key: ContentType | 'all'; label: string; icon: string }[] = [
   { key: 'all', label: 'Все', icon: 'magic' },
@@ -29,6 +33,59 @@ const FILTERS: { key: ContentType | 'all'; label: string; icon: string }[] = [
   { key: 'audio', label: 'Аудио', icon: 'headphones' },
   { key: 'course', label: 'Курсы', icon: 'book' },
 ];
+
+// «Водопад» как в Pinterest: две колонки, обложка в исходной пропорции
+const COLUMNS = 2;
+// Пока размеры картинки не пришли — считаем её вертикальной 3:4
+const FALLBACK_ASPECT = 3 / 4;
+// Карточка без фото — квадрат 1:1
+const PLACEHOLDER_ASPECT = 1;
+// Панорамы и очень длинные картинки ограничиваем: иначе одна карточка
+// займёт весь экран, а соседняя колонка останется пустой
+const MIN_ASPECT = 0.5;
+const MAX_ASPECT = 2;
+// Примерная высота заголовка и мета — нужна, чтобы колонки сходились по высоте
+const CARD_TEXT_HEIGHT = 96;
+
+// Размеры обложек кэшируем на время работы приложения: при смене фильтра
+// картинки не запрашиваются заново
+const coverAspectCache = new Map<string, number>();
+
+const clampAspect = (aspect: number) => Math.min(Math.max(aspect, MIN_ASPECT), MAX_ASPECT);
+
+// Обложка карточки: явная image_url, иначе первое фото галереи
+const getCoverUrl = (item: ContentItem): string | null => getContentCoverUrl(item.content_data);
+
+// Пропорция карточки: квадрат без фото, иначе исходная пропорция обложки
+const getCardAspect = (item: ContentItem, aspects: Record<string, number>): number => {
+  if (!getCoverUrl(item)) return PLACEHOLDER_ASPECT;
+  return clampAspect(aspects[item.id] ?? FALLBACK_ASPECT);
+};
+
+// Исходная пропорция картинки (ширина / высота)
+const loadImageAspect = (url: string): Promise<number | null> =>
+  new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: number | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+
+    // На медленной сети не ждём картинку дольше 3 секунд
+    const timer = setTimeout(() => finish(null), 3000);
+    Image.getSize(
+      url,
+      (width, height) => {
+        clearTimeout(timer);
+        finish(width > 0 && height > 0 ? width / height : null);
+      },
+      () => {
+        clearTimeout(timer);
+        finish(null);
+      }
+    );
+  });
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
@@ -53,8 +110,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 16,
   },
   filtersList: {
-    paddingHorizontal: 20,
-    gap: 8,
+    paddingHorizontal: SCREEN_PADDING,
+    gap: CARD_GAP,
   },
   filterButton: {
     flexDirection: 'row',
@@ -68,9 +125,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   filterButtonActive: {
     backgroundColor: colors.primary,
   },
-  filterIcon: {
-    fontSize: 14,
-  },
   filterText: {
     color: colors.textSecondary,
     fontSize: 14,
@@ -83,8 +137,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 16,
   },
   categoryFiltersList: {
-    paddingHorizontal: 20,
-    gap: 8,
+    paddingHorizontal: SCREEN_PADDING,
+    gap: CARD_GAP,
   },
   categoryButton: {
     flexDirection: 'row',
@@ -114,191 +168,117 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.onPrimary,
   },
   list: {
-    paddingHorizontal: 20,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 20,
-    gap: 12,
+    flexGrow: 1,
   },
-  // Карточка с изображением
-  cardWithImage: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    overflow: 'hidden',
+  // Две независимые колонки: карточки в них не выравниваются по рядам
+  grid: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: CARD_GAP,
   },
-  cardImageContainer: {
+  column: {
+    flex: 1,
+    gap: CARD_GAP + 15,
+  },
+  card: {
     width: '100%',
-    aspectRatio: 21 / 9,
-    backgroundColor: colors.border,
   },
-  cardImage: {
+  media: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: colors.primaryAlpha13,
+  },
+  mediaImage: {
     width: '100%',
     height: '100%',
   },
-  cardTypeBadge: {
+  // Заглушка для материалов без фото: иконка типа и категория
+  mediaPlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+  },
+  mediaPlaceholderText: {
+    fontSize: 10,
+    letterSpacing: 1,
+    fontWeight: '600',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    textAlign: 'center',
+  },
+  typeBadge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    top: 6,
+    left: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 6,
     backgroundColor: colors.cardIconBg,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  cardImageActions: {
+  mediaActions: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: 6,
+    right: 6,
     flexDirection: 'row',
     gap: 4,
   },
-  cardBody: {
-    padding: 14,
-  },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 14,
+    lineHeight: 19,
     fontWeight: '600',
     color: colors.text,
-    marginBottom: 4,
+    marginTop: 6,
   },
-  cardDescription: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginBottom: 10,
-    lineHeight: 18,
-  },
-  cardFooter: {
+  cardMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  cardFooterLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
-  },
-  cardFooterRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 0,
-    marginLeft: 8,
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
   },
   cardCategory: {
-    fontSize: 12,
+    fontSize: 11,
     color: colors.textMuted,
     flexShrink: 1,
   },
   premiumBadge: {
     backgroundColor: colors.primaryAlpha13,
     borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
   },
   premiumText: {
     color: colors.primary,
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '600',
   },
   scheduledBadge: {
     backgroundColor: colors.gold + '22',
     borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
   },
   scheduledText: {
     color: colors.gold,
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '600',
+  },
+  cardDateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
   },
   cardDate: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  // Карточка без изображения (текущий вид)
-  card: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    minHeight: 100,
-  },
-  cardLeft: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginRight: 14,
-  },
-  cardType: {
-    width: 60,
-    height: 60,
-    borderRadius: 12,
-    backgroundColor: colors.cardIconBg,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cardTypeIcon: {
-    fontSize: 24,
-  },
-  cardLeftButtons: {
-    flexDirection: 'row',
-    marginBottom: -7,
-    gap: 4,
-  },
-  cardContent: {
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  cardTextTop: {
-    marginBottom: 0,
-  },
-  cardTitleOld: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: 4,
-  },
-  cardDescriptionOld: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    lineHeight: 18,
-  },
-  cardMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  cardMetaLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
-  },
-  cardMetaRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexShrink: 0,
-    marginLeft: 8,
-  },
-  cardCategoryOld: {
-    fontSize: 12,
-    color: colors.textMuted,
-    flexShrink: 1,
-  },
-  premiumBadgeOld: {
-    backgroundColor: colors.primaryAlpha13,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  premiumTextOld: {
-    color: colors.primary,
     fontSize: 10,
-    fontWeight: '600',
+    color: colors.textMuted,
   },
   loader: {
     marginTop: 40,
@@ -306,10 +286,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   emptyContainer: {
     alignItems: 'center',
     marginTop: 40,
-  },
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: 12,
   },
   emptyText: {
     fontSize: 18,
@@ -341,8 +317,10 @@ export default function CatalogScreen() {
   const { isAdmin } = useAdmin();
   const insets = useSafeAreaInsets();
   const styles = createStyles(colors);
+  const { width: screenWidth } = useWindowDimensions();
 
   const [content, setContent] = useState<ContentItem[]>([]);
+  const [aspects, setAspects] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeFilter, setActiveFilter] = useState<ContentType | 'all'>('all');
@@ -353,6 +331,34 @@ export default function CatalogScreen() {
   const loadCategories = async () => {
     const data = await getCategories();
     setCategories(data.slice(0, 25));
+  };
+
+  // Пропорции обложек: сначала из кэша, недостающие — запросом
+  const resolveAspects = async (items: ContentItem[]): Promise<Record<string, number>> => {
+    const result: Record<string, number> = {};
+    const pending: { id: string; url: string }[] = [];
+
+    for (const item of items) {
+      const url = getCoverUrl(item);
+      if (!url) continue;
+
+      const cached = coverAspectCache.get(url);
+      if (cached) {
+        result[item.id] = cached;
+      } else {
+        pending.push({ id: item.id, url });
+      }
+    }
+
+    const loaded = await Promise.all(pending.map(({ url }) => loadImageAspect(url)));
+    loaded.forEach((aspect, index) => {
+      if (!aspect) return;
+      const { id, url } = pending[index];
+      coverAspectCache.set(url, aspect);
+      result[id] = aspect;
+    });
+
+    return result;
   };
 
   const loadContent = async (isRefresh = false) => {
@@ -369,7 +375,11 @@ export default function CatalogScreen() {
       }
 
       const data = await getContent(options);
+      // Ждём размеры картинок: иначе колонки перестроятся уже после показа
+      const sizes = await resolveAspects(data);
+
       setContent(data);
+      setAspects(sizes);
       setError(null);
     } catch (err) {
       console.error('Ошибка загрузки каталога:', err);
@@ -405,106 +415,80 @@ export default function CatalogScreen() {
     }
   };
 
-  // В каталоге обложка — только явная: кадр 21:9, а фото галереи бывают вертикальными
-  const getImageUrl = (item: ContentItem): string | null => {
-    const imageUrl = (item.content_data as { image_url?: string })?.image_url;
-    return typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : null;
-  };
+  // Раскладываем материалы по двум колонкам: каждый следующий — в ту,
+  // что короче. Высота карточки известна заранее из пропорции обложки.
+  const columnWidth = Math.max((screenWidth - SCREEN_PADDING * 2 - CARD_GAP * (COLUMNS - 1)) / COLUMNS, 1);
 
-  const renderContentCard = ({ item }: { item: ContentItem }) => {
-    const imageUrl = getImageUrl(item);
+  const columns = useMemo(() => {
+    const buckets: ContentItem[][] = Array.from({ length: COLUMNS }, () => []);
+    const heights = new Array<number>(COLUMNS).fill(0);
 
-    if (imageUrl) {
-      return (
-        <TouchableOpacity
-          style={styles.cardWithImage}
-          onPress={() => router.push(`/content/${item.id}`)}
-          activeOpacity={0.7}
-        >
-          <View style={styles.cardImageContainer}>
-            <Image source={{ uri: imageUrl }} style={styles.cardImage} resizeMode="cover" />
-            <View style={styles.cardTypeBadge}>
-              <FontAwesome name={getTypeIcon(item.type) as any} size={14} color={colors.cardIconColor} />
-            </View>
-            <View style={styles.cardImageActions}>
-              <DownloadButton item={item} size="small" />
-              <BookmarkButton contentId={item.id} size="small" />
-            </View>
-          </View>
-          <View style={styles.cardBody}>
-            <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-            {item.description && (
-              <Text style={styles.cardDescription} numberOfLines={2}>{item.description}</Text>
-            )}
-            <View style={styles.cardFooter}>
-              <View style={styles.cardFooterLeft}>
-                <Text style={styles.cardCategory} numberOfLines={1}>{item.category}</Text>
-                {item.is_premium && (
-                  <View style={styles.premiumBadge}>
-                    <Text style={styles.premiumText}>Премиум</Text>
-                  </View>
-                )}
-                {isAdmin && isScheduled(item) && (
-                  <View style={styles.scheduledBadge}>
-                    <Text style={styles.scheduledText} numberOfLines={1}>Запланировано</Text>
-                  </View>
-                )}
-              </View>
-              <View style={styles.cardFooterRight}>
-                <FontAwesome name="calendar" size={11} color={colors.textMuted} />
-                <Text style={styles.cardDate}>
-                  {new Date(getPublishDate(item)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </TouchableOpacity>
-      );
+    for (const item of content) {
+      const aspect = getCardAspect(item, aspects);
+      const estimatedHeight = columnWidth / aspect + CARD_TEXT_HEIGHT;
+
+      const target = heights[0] <= heights[1] ? 0 : 1;
+      buckets[target].push(item);
+      heights[target] += estimatedHeight + CARD_GAP;
     }
+
+    return buckets;
+  }, [content, aspects, columnWidth]);
+
+  const renderCard = (item: ContentItem) => {
+    const cover = getCoverUrl(item);
+    const aspect = getCardAspect(item, aspects);
 
     return (
       <TouchableOpacity
+        key={item.id}
         style={styles.card}
         onPress={() => router.push(`/content/${item.id}`)}
-        activeOpacity={0.7}
+        activeOpacity={0.8}
       >
-        <View style={styles.cardLeft}>
-          <View style={styles.cardType}>
-            <FontAwesome name={getTypeIcon(item.type) as any} size={34} color={colors.cardIconColor} />
+        <View style={[styles.media, { aspectRatio: aspect }]}>
+          {cover ? (
+            <Image source={{ uri: cover }} style={styles.mediaImage} resizeMode="cover" />
+          ) : (
+            <View style={styles.mediaPlaceholder}>
+              <FontAwesome name={getTypeIcon(item.type) as any} size={24} color={colors.primary} />
+              {item.category ? (
+                <Text style={styles.mediaPlaceholderText} numberOfLines={2}>{item.category}</Text>
+              ) : null}
+            </View>
+          )}
+
+          <View style={styles.typeBadge}>
+            <FontAwesome name={getTypeIcon(item.type) as any} size={12} color={colors.cardIconColor} />
           </View>
-          <View style={styles.cardLeftButtons}>
-            <DownloadButton item={item} size="small" />
-            <BookmarkButton contentId={item.id} size="small" />
+
+          <View style={styles.mediaActions}>
+            <DownloadButton item={item} size="small" bordered />
+            <BookmarkButton contentId={item.id} size="small" bordered />
           </View>
         </View>
-        <View style={styles.cardContent}>
-          <View style={styles.cardTextTop}>
-            <Text style={styles.cardTitleOld} numberOfLines={2}>{item.title}</Text>
-            {item.description && (
-              <Text style={styles.cardDescriptionOld} numberOfLines={2}>{item.description}</Text>
-            )}
-          </View>
-          <View style={styles.cardMeta}>
-            <View style={styles.cardMetaLeft}>
-              <Text style={styles.cardCategoryOld} numberOfLines={1}>{item.category}</Text>
-              {item.is_premium && (
-                <View style={styles.premiumBadgeOld}>
-                  <Text style={styles.premiumTextOld}>Премиум</Text>
-                </View>
-              )}
-              {isAdmin && isScheduled(item) && (
-                <View style={styles.scheduledBadge}>
-                  <Text style={styles.scheduledText} numberOfLines={1}>Запланировано</Text>
-                </View>
-              )}
+
+        <Text style={styles.cardTitle} numberOfLines={3}>{item.title}</Text>
+
+        <View style={styles.cardMeta}>
+          <Text style={styles.cardCategory} numberOfLines={1}>{item.category}</Text>
+          {item.is_premium && (
+            <View style={styles.premiumBadge}>
+              <Text style={styles.premiumText}>Премиум</Text>
             </View>
-            <View style={styles.cardMetaRight}>
-              <FontAwesome name="calendar" size={11} color={colors.textMuted} />
-              <Text style={styles.cardDate}>
-                {new Date(getPublishDate(item)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
-              </Text>
+          )}
+          {isAdmin && isScheduled(item) && (
+            <View style={styles.scheduledBadge}>
+              <Text style={styles.scheduledText}>Запланировано</Text>
             </View>
-          </View>
+          )}
+        </View>
+
+        <View style={styles.cardDateRow}>
+          <FontAwesome name="calendar" size={10} color={colors.textMuted} />
+          <Text style={styles.cardDate}>
+            {new Date(getPublishDate(item)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
+          </Text>
         </View>
       </TouchableOpacity>
     );
@@ -619,12 +603,9 @@ export default function CatalogScreen() {
         </View>
       )}
 
-      <FlatList
-        data={content}
-        renderItem={renderContentCard}
-        keyExtractor={(item) => item.id}
+      <ScrollView
         contentContainerStyle={styles.list}
-        ListEmptyComponent={renderEmpty}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -632,8 +613,19 @@ export default function CatalogScreen() {
             tintColor={colors.primary}
           />
         }
-        showsVerticalScrollIndicator={false}
-      />
+      >
+        {content.length === 0 ? (
+          renderEmpty()
+        ) : (
+          <View style={styles.grid}>
+            {columns.map((column, index) => (
+              <View key={`column-${index}`} style={styles.column}>
+                {column.map(renderCard)}
+              </View>
+            ))}
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }

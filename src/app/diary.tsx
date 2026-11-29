@@ -15,6 +15,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useAuthStore } from '../store/authStore';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
+import { SCREEN_PADDING } from '../utils/layout';
 import { getUserDiaryEntries } from '../services/api';
 import { DailyCard as DailyCardType, DailyCardResponse } from '../types/content';
 
@@ -214,7 +215,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.text,
   },
   list: {
-    padding: 16,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SCREEN_PADDING,
     paddingBottom: 40,
   },
   loader: {

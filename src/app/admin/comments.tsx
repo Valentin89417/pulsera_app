@@ -14,6 +14,7 @@ import { getAllComments, deleteComment, AdminComment } from '../../services/api'
 import { useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { ThemeColors } from '../../utils/themeColors';
+import { SCREEN_PADDING } from '../../utils/layout';
 
 function CommentListItem({
   item,
@@ -238,7 +239,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   list: {
-    paddingHorizontal: 20,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 40,
   },
   card: {

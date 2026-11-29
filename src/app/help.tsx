@@ -4,6 +4,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { TouchableOpacity } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
+import { SCREEN_PADDING } from '../utils/layout';
 
 export default function HelpScreen() {
   const router = useRouter();
@@ -110,7 +111,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   content: {
     flex: 1,
-    padding: 16,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SCREEN_PADDING,
+    paddingBottom: 16,
   },
   section: {
     borderRadius: 12,

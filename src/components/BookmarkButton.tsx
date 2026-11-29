@@ -9,9 +9,11 @@ import { ThemeColors } from '../utils/themeColors';
 interface BookmarkButtonProps {
   contentId: string;
   size?: 'small' | 'medium';
+  // Коричневый бордер вокруг кнопки (карточки каталога)
+  bordered?: boolean;
 }
 
-export function BookmarkButton({ contentId, size = 'medium' }: BookmarkButtonProps) {
+export function BookmarkButton({ contentId, size = 'medium', bordered }: BookmarkButtonProps) {
   const { user } = useAuthStore();
   const { colors } = useTheme();
   const [bookmarked, setBookmarked] = useState(false);
@@ -55,14 +57,14 @@ export function BookmarkButton({ contentId, size = 'medium' }: BookmarkButtonPro
 
   if (loading) {
     return (
-      <TouchableOpacity style={[styles.button, size === 'small' && styles.buttonSmall]} disabled>
+      <TouchableOpacity style={[styles.button, size === 'small' && styles.buttonSmall, bordered && styles.buttonBordered]} disabled>
         <ActivityIndicator size="small" color={colors.primary} />
       </TouchableOpacity>
     );
   }
 
   return (
-    <TouchableOpacity style={[styles.button, size === 'small' && styles.buttonSmall]} onPress={toggleBookmark}>
+    <TouchableOpacity style={[styles.button, size === 'small' && styles.buttonSmall, bordered && styles.buttonBordered]} onPress={toggleBookmark}>
       <FontAwesome
         name={bookmarked ? 'heart' : 'heart-o'}
         size={size === 'small' ? 18 : 22}
@@ -80,6 +82,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   buttonSmall: {
     padding: 6,
+  },
+  buttonBordered: {
+    borderWidth: 1,
+    borderColor: colors.copper,
   },
   icon: {
     fontSize: 22,

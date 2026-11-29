@@ -16,6 +16,7 @@ import { ContentItem } from '../../types';
 import { isScheduled, formatPublishLabel } from '../../utils/contentPublish';
 import { useTheme } from '../../hooks/useTheme';
 import { ThemeColors } from '../../utils/themeColors';
+import { SCREEN_PADDING } from '../../utils/layout';
 
 export default function ArticlesScreen() {
   const router = useRouter();
@@ -273,7 +274,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: '600',
   },
   list: {
-    paddingHorizontal: 20,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 20,
     gap: 12,
   },

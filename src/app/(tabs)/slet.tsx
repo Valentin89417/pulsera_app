@@ -5,6 +5,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useTheme';
 import { ThemeColors } from '../../utils/themeColors';
+import { SCREEN_PADDING } from '../../utils/layout';
 
 type IconName = ComponentProps<typeof FontAwesome>['name'];
 
@@ -103,18 +104,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 32,
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
+    // Карточки стоят близко к краям, а заголовок держим на привычном отступе
+    paddingHorizontal: 12,
   },
   subtitle: {
     fontSize: 14,
     color: colors.textMuted,
     marginTop: 6,
     marginBottom: 24,
+    paddingHorizontal: 12,
   },
   cards: {
     gap: 12,

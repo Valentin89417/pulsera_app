@@ -18,6 +18,7 @@ import { useAuthStore } from '../store/authStore';
 import { getMyArchivedQuestions, deleteQuietQuestion } from '../services/api';
 import { QuietQuestionView } from '../types/quiet';
 import { formatQuestionDate } from '../utils/quietQuestion';
+import { SCREEN_PADDING } from '../utils/layout';
 
 // Профиль → «Архив вопросов»: завершённые «Тихие вопросы» автора
 export default function MyQuestionsScreen() {
@@ -207,7 +208,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: 20,
   },
   list: {
-    padding: 16,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SCREEN_PADDING,
     paddingBottom: 32,
   },
   card: {

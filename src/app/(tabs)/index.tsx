@@ -26,10 +26,7 @@ import { useAdmin } from '../../hooks/useAuth';
 import { ThemeColors } from '../../utils/themeColors';
 import { isScheduled } from '../../utils/contentPublish';
 import { getContentCoverUrl } from '../../utils/gallery';
-
-// Плотная сетка «Свежее»: узкие поля экрана и небольшой зазор между плитками
-const PAGE_PADDING = 8;
-const PIN_GAP = 8;
+import { SCREEN_PADDING, CARD_GAP } from '../../utils/layout';
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
@@ -54,12 +51,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 6,
   },
   list: {
-    paddingHorizontal: PAGE_PADDING,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 20,
   },
   row: {
     justifyContent: 'flex-start',
-    gap: PIN_GAP,
+    gap: CARD_GAP,
   },
   // Плитка «Свежее»: без рамки, обложка во всю ширину, текст на фоне страницы
   pin: {

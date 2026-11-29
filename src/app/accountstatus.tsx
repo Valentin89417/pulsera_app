@@ -5,6 +5,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useAuth, useSubscription, useAdmin } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
+import { SCREEN_PADDING } from '../utils/layout';
 
 const TIER_INFO = {
   free: {
@@ -197,7 +198,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    padding: 20,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SCREEN_PADDING,
     paddingBottom: 40,
   },
   statusCard: {

@@ -17,6 +17,7 @@ import { ThemeColors } from '../../../utils/themeColors';
 import { getQuietQuestions } from '../../../services/api';
 import { QuietQuestionFeedItem } from '../../../types/quiet';
 import { QuietQuestionCard } from '../../../components/QuietQuestionCard';
+import { SCREEN_PADDING } from '../../../utils/layout';
 
 // Лента «Тихого вопроса»: активные вопросы сообщества
 export default function QuietQuestionFeedScreen() {
@@ -176,7 +177,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
   },
   list: {
-    padding: 16,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SCREEN_PADDING,
     paddingBottom: 32,
   },
   listHint: {

@@ -5,6 +5,7 @@ import { useAdmin, useSubscription } from '../hooks/useAuth';
 import storage from '../utils/storage';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
+import { SCREEN_PADDING } from '../utils/layout';
 
 export default function AdminScreen() {
   const router = useRouter();
@@ -43,7 +44,7 @@ export default function AdminScreen() {
     menuSection: {
       backgroundColor: colors.surface,
       borderRadius: 16,
-      marginHorizontal: 20,
+      marginHorizontal: SCREEN_PADDING,
       marginTop: 12,
       borderWidth: 1,
       borderColor: colors.cardBorder,

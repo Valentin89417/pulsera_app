@@ -13,6 +13,7 @@ import { useDownloadStore } from '../store/downloadStore';
 import { DownloadMeta } from '../utils/offlineCache';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
+import { SCREEN_PADDING } from '../utils/layout';
 
 function DownloadItem({
   item,
@@ -193,7 +194,7 @@ export default function DownloadsScreen() {
         color: colors.text,
       },
       list: {
-        paddingHorizontal: 20,
+        paddingHorizontal: SCREEN_PADDING,
         paddingBottom: 40,
       },
       emptyContainer: {

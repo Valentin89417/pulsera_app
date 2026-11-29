@@ -8,9 +8,11 @@ import { ContentItem } from '../types';
 interface DownloadButtonProps {
   item: ContentItem;
   size?: 'small' | 'medium';
+  // Коричневый бордер вокруг кнопки (карточки каталога)
+  bordered?: boolean;
 }
 
-export function DownloadButton({ item, size = 'medium' }: DownloadButtonProps) {
+export function DownloadButton({ item, size = 'medium', bordered }: DownloadButtonProps) {
   const { colors } = useTheme();
   // Подписываемся напрямую на store — перерендер при изменении downloadedIds/downloadingIds
   const downloadedIds = useDownloadStore((s) => s.downloadedIds);
@@ -66,7 +68,11 @@ export function DownloadButton({ item, size = 'medium' }: DownloadButtonProps) {
   if (downloading) {
     return (
       <TouchableOpacity
-        style={[styles.button, size === 'small' && styles.buttonSmall]}
+        style={[
+          styles.button,
+          size === 'small' && styles.buttonSmall,
+          bordered && styles.buttonBordered,
+        ]}
         disabled
       >
         <ActivityIndicator size="small" color={colors.primary} />
@@ -76,7 +82,11 @@ export function DownloadButton({ item, size = 'medium' }: DownloadButtonProps) {
 
   return (
     <TouchableOpacity
-      style={[styles.button, size === 'small' && styles.buttonSmall]}
+      style={[
+        styles.button,
+        size === 'small' && styles.buttonSmall,
+        bordered && styles.buttonBordered,
+      ]}
       onPress={handlePress}
     >
       <FontAwesome name={iconName as any} size={iconSize} color={iconColor} />
@@ -93,5 +103,9 @@ const createStyles = (colors: ThemeColors) =>
     },
     buttonSmall: {
       padding: 6,
+    },
+    buttonBordered: {
+      borderWidth: 1,
+      borderColor: colors.copper,
     },
   });

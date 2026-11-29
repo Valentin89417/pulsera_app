@@ -7,6 +7,7 @@ import { useSubscription, useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { getPushDiagnostics } from '../../services/notifications';
 import { ThemeColors } from '../../utils/themeColors';
+import { SCREEN_PADDING } from '../../utils/layout';
 
 // Экран профиля
 export default function ProfileScreen() {
@@ -265,7 +266,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   subscriptionCard: {
     borderRadius: 16,
     padding: 16,
-    marginHorizontal: 20,
+    marginHorizontal: SCREEN_PADDING,
     marginBottom: 24,
     borderWidth: 1,
     borderColor: colors.cardBorder,
@@ -306,7 +307,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   menuSection: {
     borderRadius: 16,
-    marginHorizontal: 20,
+    marginHorizontal: SCREEN_PADDING,
     marginBottom: 16,
     overflow: 'hidden',
     borderWidth: 1,
@@ -331,7 +332,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 24,
   },
   signOutButton: {
-    marginHorizontal: 20,
+    marginHorizontal: SCREEN_PADDING,
     paddingVertical: 16,
     alignItems: 'center',
   },
