@@ -210,7 +210,7 @@ export default function ProfileScreen() {
 
       {/* Версия. Долгое нажатие — Push-диагностика */}
       <TouchableOpacity onLongPress={handleVersionLongPress} activeOpacity={0.6}>
-        <Text style={[styles.version, { color: colors.textMuted }]}>Pulsera v1.0.001</Text>
+        <Text style={[styles.version, { color: colors.textMuted }]}>Pulsera v1.0.2</Text>
       </TouchableOpacity>
     </ScrollView>
   );
