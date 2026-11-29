@@ -10,9 +10,11 @@ interface CommentItemProps {
   onEdit?: () => void;
   onDelete?: () => void;
   isAdmin?: boolean;
+  // Комментарий, к которому привёл push: подсвечиваем фон
+  isHighlighted?: boolean;
 }
 
-export function CommentItem({ comment, currentUserId, onReply, onEdit, onDelete, isAdmin }: CommentItemProps) {
+export function CommentItem({ comment, currentUserId, onReply, onEdit, onDelete, isAdmin, isHighlighted }: CommentItemProps) {
   const { colors } = useTheme();
   const authorName = comment.profiles?.display_name || 'Аноним';
   const avatarLetter = authorName.charAt(0).toUpperCase();
@@ -46,7 +48,7 @@ export function CommentItem({ comment, currentUserId, onReply, onEdit, onDelete,
     <View style={[styles.wrapper, isReply && styles.replyWrapper]}>
       {isReply && <View style={styles.replyLine} />}
 
-      <View style={styles.container}>
+      <View style={[styles.container, isHighlighted && styles.highlighted]}>
         <View style={[styles.avatar, isReply && styles.replyAvatar]}>
           <Text style={[styles.avatarText, isReply && styles.replyAvatarText]}>
             {avatarLetter}
@@ -110,6 +112,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   container: {
     flexDirection: 'row',
+  },
+  highlighted: {
+    backgroundColor: colors.primaryAlpha10,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   avatar: {
     width: 36,

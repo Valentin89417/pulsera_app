@@ -25,9 +25,11 @@ import { CommentInput } from './CommentInput';
 interface CommentsSectionProps {
   contentId: string;
   replyTo?: string | null;
+  // Комментарий из push-уведомления: подсвечиваем, чтобы было видно, какой новый
+  highlightId?: string | null;
 }
 
-export function CommentsSection({ contentId, replyTo }: CommentsSectionProps) {
+export function CommentsSection({ contentId, replyTo, highlightId }: CommentsSectionProps) {
   const { user } = useAuthStore();
   const { isAdmin } = useAdmin();
   const { colors } = useTheme();
@@ -176,6 +178,7 @@ export function CommentsSection({ contentId, replyTo }: CommentsSectionProps) {
               comment={item}
               currentUserId={user?.id}
               isAdmin={isAdmin}
+              isHighlighted={item.id === highlightId}
               onReply={() => handleReply(item)}
               onEdit={() => handleEdit(item)}
               onDelete={() => handleDelete(item)}

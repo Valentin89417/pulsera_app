@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Platform,
+  LayoutChangeEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -230,7 +231,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
 });
 
 export default function ContentDetailScreen() {
-  const { id, replyTo } = useLocalSearchParams<{ id: string; replyTo?: string }>();
+  const { id, replyTo, commentId } = useLocalSearchParams<{
+    id: string;
+    replyTo?: string;
+    commentId?: string;
+  }>();
   const router = useRouter();
   const [content, setContent] = useState<ContentItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -249,6 +254,11 @@ export default function ContentDetailScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const markdownStyles = getMarkdownStyles(colors);
+
+  // Переход по push об ответе на комментарий: прокручиваем статью к комментариям
+  const scrollViewRef = useRef<KeyboardAwareScrollView>(null);
+  const commentsOffsetRef = useRef<number | null>(null);
+  const pendingCommentsScrollRef = useRef(false);
 
   // Кастомное правило для images — используем MarkdownImage с определением пропорций
   const markdownRules = {
@@ -270,6 +280,50 @@ export default function ContentDetailScreen() {
   useEffect(() => {
     loadContent();
   }, [id]);
+
+  // Push об ответе на комментарий: ждём, пока статья разложится,
+  // и прокручиваем к блоку комментариев. Окно ожидания ограничено,
+  // чтобы не дёргать экран, если человек уже листает сам.
+  useEffect(() => {
+    if (!commentId) return;
+
+    pendingCommentsScrollRef.current = true;
+
+    // Статья уже открыта (тап по push на ней же) — блок комментариев измерен,
+    // прокручиваем сразу, не дожидаясь onLayout
+    const knownOffset = commentsOffsetRef.current;
+    if (knownOffset !== null) {
+      scrollViewRef.current?.scrollToPosition(0, Math.max(knownOffset - 12, 0), true);
+    }
+
+    const timeout = setTimeout(() => {
+      pendingCommentsScrollRef.current = false;
+    }, 4000);
+
+    return () => {
+      clearTimeout(timeout);
+      pendingCommentsScrollRef.current = false;
+    };
+  }, [commentId]);
+
+  // Положение блока комментариев меняется, пока грузятся картинки статьи:
+  // прокручиваем при каждом заметном изменении, пока не истекло окно ожидания
+  const handleCommentsLayout = (event: LayoutChangeEvent) => {
+    const offset = event.nativeEvent.layout.y;
+    const previous = commentsOffsetRef.current;
+    commentsOffsetRef.current = offset;
+
+    if (!pendingCommentsScrollRef.current) return;
+    // Мелкие сдвиги не считаем — иначе экран будет дрожать
+    if (previous !== null && Math.abs(previous - offset) < 16) return;
+
+    scrollViewRef.current?.scrollToPosition(0, Math.max(offset - 12, 0), previous !== null);
+  };
+
+  // Пользователь сам начал листать — больше не перехватываем прокрутку
+  const handleScrollBeginDrag = () => {
+    pendingCommentsScrollRef.current = false;
+  };
 
   // После скачивания/удаления прямо на экране — обновляем локальный медиа-файл
   useEffect(() => {
@@ -454,12 +508,14 @@ export default function ContentDetailScreen() {
         </View>
 
         <KeyboardAwareScrollView
+          ref={scrollViewRef}
           style={styles.content}
           contentContainerStyle={styles.contentContainer}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           enableOnAndroid={true}
           extraScrollHeight={20}
+          onScrollBeginDrag={handleScrollBeginDrag}
         >
           <View style={styles.meta}>
             <FontAwesome name={getTypeIcon(content.type) as any} size={18} color={colors.primary} style={styles.typeIcon} />
@@ -546,7 +602,13 @@ export default function ContentDetailScreen() {
 
         <View style={styles.divider} />
 
-        <CommentsSection contentId={content.id} replyTo={replyTo} />
+        <View onLayout={handleCommentsLayout}>
+          <CommentsSection
+            contentId={content.id}
+            replyTo={replyTo}
+            highlightId={commentId}
+          />
+        </View>
 
         <View style={{ height: 20 }} />
         </KeyboardAwareScrollView>
