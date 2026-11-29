@@ -301,7 +301,7 @@
 |---------|---------|------------|
 | `push_on_chat_message` | INSERT `chat_messages` | `sender = 'user'` → первый admin; `sender = 'author'` → владелец переписки |
 | `push_on_community_message` | INSERT `community_messages` | Все, кроме отправителя, с `notif_community` |
-| `push_on_comment` | INSERT `comments` | Автор родительского комментария, если ответил не он |
+| `push_on_comment` | INSERT `comments` | Автор родительского комментария, если ответил не он; в `data` — `contentId` и `commentId` (миграция 024) |
 
 ### afisha_banners (015)
 | Операция | Политика |

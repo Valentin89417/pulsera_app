@@ -257,7 +257,7 @@ D:\pulsera_app\
 
 ### Сборка APK (EAS Build)
 - Профили в `eas.json`: `preview` (APK, internal) и `production` (app-bundle)
-- Версия приложения — `expo.version` в `app.json` (`1.0.001`), дублируется в `package.json` и в подписи профиля (`Pulsera v1.0.001`). Третья цифра — счётчик сборок с ведущими нулями
+- Версия приложения — `expo.version` в `app.json` (`1.0.2`), дублируется в `package.json` и в подписи профиля (`Pulsera v1.0.2`). Третья цифра — номер сборки; пишем без ведущих нулей (`1.0.2`, `1.0.10`), чтобы версия проходила в iOS как `CFBundleShortVersionString`
 - Команда: `eas build -p android --profile preview` (флага `--non-interactive` достаточно, остальное берётся из конфига)
 - Переменные окружения (Supabase, WordPress) подтягиваются из environment `preview` на EAS, локальный `.env` в сборку не попадает
 - `android/` и `ios/` в `.gitignore` — проект managed, EAS генерирует нативные папки сам
@@ -410,6 +410,23 @@ D:\pulsera_app\
 - 4 отдельных настройки: чат, «Пожужжим», статьи, комментарии — проверяются и в триггере, и в функции
 - Токены: таблица `push_tokens`, сохранение при login/signup, удаление при logout; RLS «только свои»
 - Динамический импорт expo-notifications (Expo Go совместимость)
+
+**Переход по тапу**
+
+- `data` уведомления задают триггеры БД (`023_push_queue.sql`) и `push-send`; клиент разбирает его в маршрут (`getNotificationRoute` в `src/services/notifications.ts`):
+
+| `data.screen` | Куда ведёт | Событие |
+|---|---|---|
+| `slet-chat` | `/slet/chat` | новое сообщение в «Пожужжим» |
+| `chat` | `/chat` | сообщение от автора |
+| `admin-chat` (+ `userId`) | `/admin/chat/[userId]` | сообщение автору от пользователя |
+| `content` (+ `contentId`) | `/content/[id]` | новая статья |
+| `content` (+ `contentId`, `commentId`) | `/content/[id]` → блок комментариев | ответ на комментарий |
+
+- Ответ на комментарий (`024_push_comment_link.sql`): `commentId` — id нового комментария. Статья прокручивается к блоку комментариев (`scrollToPosition` по `onLayout`), нужный комментарий подсвечивается фоном. Прокрутка повторяется, пока грузятся картинки статьи (пока блок меняет положение), и отключается, как только пользователь начал листать сам. Если статья уже открыта, `router.setParams({ commentId })` не создаёт второй экран, а прокручивает текущий.
+- Приложение уже открыто — `addNotificationResponseReceivedListener`; холодный старт — `getLastNotificationResponse()` + `clearLastNotificationResponse()` (ответ очищается, чтобы не переходить повторно при следующем запуске).
+- Обработанные ответы запоминаются по `request.identifier` — один тап не открывает экран дважды. Если пользователь уже на целевом экране, второй экземпляр не создаётся.
+- Переход выполняется только после инициализации авторизации (`user`), иначе корневой layout успел бы увести на логин/онбординг. Реагируем только на обычный тап (`DEFAULT_ACTION_IDENTIFIER`), не на кнопки действий.
 
 **Android: Firebase (FCM)**
 

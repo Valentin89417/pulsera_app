@@ -1,6 +1,6 @@
 # Прогресс разработки Pulsera App
 
-> Живой журнал проекта. Последнее обновление — 27.11.2026.
+> Живой журнал проекта. Последнее обновление — 29.11.2026.
 > Детали по модулям — `docs/architecture.md`, схема БД — `docs/database-schema.md`, API — `docs/api-spec.md`.
 
 ## Текущее состояние
@@ -9,10 +9,10 @@
 |---|---|
 | Expo SDK | 58 (58.0.26), запускается в Expo Go |
 | React Native / React | 0.88.1 / 19.3 |
-| Версия приложения | `1.0.001` (`app.json` → `expo.version`, подпись в профиле) |
-| Миграции БД | 001–023 применены |
+| Версия приложения | `1.0.2` (`app.json` → `expo.version`, подпись в профиле) |
+| Миграции БД | 001–024 применены |
 | expo-doctor / tsc | 20/20, 0 ошибок |
-| APK | собран 12.11.2026 (EAS `preview`, versionCode 1) — **старше текущего кода** |
+| APK | последняя сборка — `001add22` от 27.11.2026 (EAS `preview`) — **старше текущего кода**: в ней нет правок 28–29.11 |
 | Сборка APK | EAS Build, профиль `preview` (APK), `production` (AAB) |
 | Ветка | `main`, синхронизирована с `origin/main` |
 
@@ -37,6 +37,16 @@
 
 ## Журнал изменений
 
+### 29.11.2026
+- Версия приложения — `1.0.2` (было `1.0.001`): `app.json` → `expo.version`, `package.json`, подпись в профиле (`Pulsera v1.0.2`). Ведущие нули в третьей цифре убраны: iOS принимает `CFBundleShortVersionString` только из чисел через точку, `1.0.001` мог не пройти сборку. Схема дальше — `1.0.3`, `1.0.10`.
+- Push об ответе на комментарий теперь ведёт к комментариям: миграция `024_push_comment_link.sql` добавляет в `data` поле `commentId` (id нового комментария). Статья открывается и прокручивается к блоку комментариев, нужный комментарий подсвечивается фоном.
+- Прокрутка учитывает подгрузку картинок статьи (повторяется, пока блок комментариев меняет положение) и отключается, как только пользователь начал листать сам. Если статья уже открыта, `router.setParams({ commentId })` обновляет параметр на месте — второй экран не создаётся.
+
+### 28.11.2026
+- APK с FCM установлен: push доставляются на Android.
+- Переход по тапу на push: `src/services/notifications.ts` разбирает `data` уведомления в маршрут, `src/app/_layout.tsx` подписывается на тапы и обрабатывает холодный старт. «Пожужжим» → `/slet/chat`, сообщение автора → `/chat`, сообщение автору → `/admin/chat/[userId]`, статья и комментарий → `/content/[id]`. Повторный тап не открывает экран дважды, уже открытый экран не дублируется.
+- «Пожужжим» (`src/app/slet/chat.tsx`) и «Чат с автором» (`src/app/chat.tsx`): поле ввода больше не уходит под системную навигацию Android. При edge-to-edge (SDK 58) окно рисуется под кнопками навигации, поэтому контейнеру ввода добавлен отступ `insets.bottom + 8`. Отступ действует только при закрытой клавиатуре (новый хук `src/hooks/useKeyboardVisible.ts`), иначе над клавиатурой появился бы лишний зазор. Тот же приём с `insets.bottom` уже был в `admin/chat/[userId]` и `quiet-question/[id]`.
+
 ### 27.11.2026
 - Push на Android заработал по цепочке FCM: в проект добавлен `google-services.json` (Firebase `pulsera-a8368`, package `ru.pulsera.app`), в `app.json` — `android.googleServicesFile`. Без него `getExpoPushTokenAsync()` падал молча, и `push_tokens` оставался пустым.
 - Клиент: создаётся канал уведомлений `default` (`importance: MAX`), Expo-токен запрашивается с явным `projectId`.
@@ -44,6 +54,7 @@
 - `push-send`: сообщения уходят с `channelId: 'default'`; ошибки `InvalidCredentials`, `MismatchSenderId`, `MessageRateExceeded` не помечают запись отправленной 30 минут — после починки ключей события доходят сами.
 - `.gitignore`: `google-services.json` и приватные ключи Firebase (`*firebase-adminsdk*.json`) в репозиторий не попадают.
 - `.easignore`: повторяет `.gitignore` и заканчивается `!google-services.json` — иначе EAS исключил бы файл из архива сборки, и APK остался бы без FCM.
+- Сервисный ключ Firebase загружен в Expo (FCM V1), собирается новый APK. Сборка под iOS/iPad отложена — план в разделе «Планы», п. 7.
 
 ### 26.11.2026
 - Версия приложения — `1.0.001`: `app.json` → `expo.version`, `package.json`, подпись в профиле. Третья цифра — номер сборки с ведущими нулями (`1.0.002`, `1.0.010`), чтобы версии сравнивались как строки.
@@ -114,13 +125,21 @@
    3. ~~`notif_comments`~~ — push автору родительского комментария.
    4. ~~Публикация по расписанию~~ — cron каждые 30 секунд рассылает материалы с `published_at <= now()` и `published_at_notified is null`.
    5. ~~Миграция, расширения и деплой~~ — 023 применена, `pg_cron` + `pg_net` включены, секреты заданы, функция задеплоена, cron активен (200 каждые 30 с).
-   6. **FCM** — загрузить сервисный ключ Firebase в Expo (Credentials → FCM V1) и пересобрать APK: без этого токен устройства не выдаётся.
-   7. **Переход по тапу** — `addNotificationResponseReceivedListener` + `getLastNotificationResponseAsync` для холодного старта, роутинг по `data.screen`: `chat`, `admin-chat`, `slet-chat`, `content`. Сейчас `data` игнорируется.
+   6. **FCM** — сервисный ключ загружен в Expo (FCM V1) 27.11.2026, APK собран, push доставляются.
+   7. ~~Переход по тапу~~ — `addNotificationTapListener` (`addNotificationResponseReceivedListener`) + `getInitialNotificationRoute` (`getLastNotificationResponse` для холодного старта). Роутинг по `data.screen`: `slet-chat` → `/slet/chat`, `chat` → `/chat`, `admin-chat` → `/admin/chat/[userId]`, `content` → `/content/[id]`. Ответ на комментарий (миграция 024) открывает статью и прокручивает к комментариям с подсветкой нужного.
 2. **Обмен силой** — раздел скрыт из «Слёта» до появления сценария. Черновик модели: `power_posts` (сообщение, автор, скрытие) + `power_reactions` (по одной на пользователя), публичное чтение, модерация админом. Открыто: только текст или с фото, набор реакций, нужен ли push.
 3. **Чат поддержки** — отдельный канал с несколькими админами, не путать с «Чат с автором». Описания пока нет.
 4. **Расширенный профиль** — статистика чтения, прогресс, история. Не детализировано.
 5. **Сборка APK** — `eas build --platform android --profile preview`, затем проверка push и ключевых сценариев (авторизация, контент, чаты, офлайн, настройки).
 6. **Полировка** — анимации (Reanimated), производительность, аналитика, тесты. Единственный не начатый блок.
+7. **Сборка под iOS / iPad** — отложено 27.11.2026, ждёт решения по распространению. Mac не нужен: сборка на серверах EAS.
+   1. Нужен **Apple Developer Program** (99 $/год) и Apple ID с ролью Account Holder или Admin.
+   2. `app.json`: `ios.bundleIdentifier` (сейчас отсутствует, предлагается `ru.pulsera.app`), `ios.buildNumber` — при `appVersionSource: "local"` EAS берёт его из конфига. `supportsTablet: true` уже стоит.
+   3. Версия: iOS ждёт `CFBundleShortVersionString` из чисел через точку. С 29.11 версия `1.0.2` этому соответствует (раньше был `1.0.001`).
+   4. **Ad Hoc** (быстро, без ревью): `eas device:create` → открыть ссылку в Safari на iPad → `eas build -p ios --profile preview`. Профиль `preview` уже `distribution: "internal"`, для iOS это Ad Hoc. Ограничения: до 100 устройств в год, профиль на год, новая сборка после смены сертификата.
+   5. **TestFlight** (для нескольких тестировщиков): приложение в App Store Connect → `eas build -p ios --profile production` → `eas submit -p ios`. Внутренние тестеры получают сборку без ревью, сборка живёт 90 дней. В `eas.json` у профиля `production` пока нет секции `ios`.
+   6. **Push на iOS**: APNs Key (.p8) через `eas credentials` → iOS → Push Notifications; права `aps-environment` добавляет плагин `expo-notifications`. Файл вроде `google-services.json` не нужен. Проверка — строка `platform = 'ios'` в `push_tokens`, при пустом результате поможет долгое нажатие на версию в профиле.
+   7. Для App Store учесть: iPad-приложение с портретной ориентацией требует `ios.requireFullScreen: true` либо поддержки всех ориентаций. Если аудио должно играть в фоне — `ios.infoPlist.UIBackgroundModes: ["audio"]`, если появится запись с микрофона — `NSMicrophoneUsageDescription`.
 
 ## Технические заметки
 
