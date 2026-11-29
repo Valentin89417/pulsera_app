@@ -39,6 +39,7 @@ export type Database = {
           notif_community: boolean;
           notif_articles: boolean;
           notif_comments: boolean;
+          notif_quiet: boolean;
           last_community_active: string;
           last_active_at: string | null;
           active_screen: string | null;
@@ -57,6 +58,7 @@ export type Database = {
           notif_community?: boolean;
           notif_articles?: boolean;
           notif_comments?: boolean;
+          notif_quiet?: boolean;
           last_community_active?: string;
           last_active_at?: string | null;
           active_screen?: string | null;
@@ -75,6 +77,7 @@ export type Database = {
           notif_community?: boolean;
           notif_articles?: boolean;
           notif_comments?: boolean;
+          notif_quiet?: boolean;
           last_community_active?: string;
           last_active_at?: string | null;
           active_screen?: string | null;

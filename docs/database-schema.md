@@ -49,6 +49,7 @@
 | notif_community | boolean | Push о «Пожужжиме» (013) |
 | notif_articles | boolean | Push о новых статьях (013) |
 | notif_comments | boolean | Push о комментариях (013) |
+| notif_quiet | boolean | Push о новых «Тихих вопросах» (025) |
 | last_community_active | timestamptz | Последняя активность в «Пожужжиме» (013). Больше не используется для push |
 | last_active_at | timestamptz | Когда приложение последний раз было активно (023). Обновляется heartbeat раз в минуту |
 | active_screen | text | Открытый экран: `chat`, `slet-chat`, `admin-chat:<userId>`, `NULL` (023). По нему сервер пропускает push |
@@ -283,15 +284,15 @@
 |----------|----------|
 | ALL | Политик нет — доступ только у `service_role` |
 
-Очередь push-уведомлений. Заполняется триггерами `SECURITY DEFINER` на `chat_messages`, `community_messages`, `comments`; статьи добавляет Edge Function по cron. Клиенту таблица недоступна.
+Очередь push-уведомлений. Заполняется триггерами `SECURITY DEFINER` на `chat_messages`, `community_messages`, `comments`, `quiet_questions`; статьи добавляет Edge Function по cron. Клиенту таблица недоступна.
 
 | Колонка | Тип | Описание |
 |---------|-----|----------|
 | id | uuid (PK) | Идентификатор записи |
 | user_id | uuid | Получатель (`auth.users`) |
-| type | text | `chat` / `community` / `articles` / `comments` — совпадает с `profiles.notif_*` |
+| type | text | `chat` / `community` / `articles` / `comments` / `quiet` — совпадает с `profiles.notif_*` |
 | title / body | text | Текст уведомления |
-| data | jsonb | Куда вести по тапу: `screen`, `contentId`, `userId` |
+| data | jsonb | Куда вести по тапу: `screen`, `contentId`, `userId`, `commentId`, `questionId` |
 | created_at | timestamptz | Когда событие попало в очередь |
 | sent_at | timestamptz | Когда разослано. NULL — ждёт отправки |
 
@@ -302,6 +303,7 @@
 | `push_on_chat_message` | INSERT `chat_messages` | `sender = 'user'` → первый admin; `sender = 'author'` → владелец переписки |
 | `push_on_community_message` | INSERT `community_messages` | Все, кроме отправителя, с `notif_community` |
 | `push_on_comment` | INSERT `comments` | Автор родительского комментария, если ответил не он; в `data` — `contentId` и `commentId` (миграция 024) |
+| `push_on_quiet_question` | INSERT `quiet_questions` | Все, кроме автора, с `notif_quiet`; в `data` — `questionId` (миграция 025) |
 
 ### afisha_banners (015)
 | Операция | Политика |

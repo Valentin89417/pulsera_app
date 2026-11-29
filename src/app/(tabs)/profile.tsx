@@ -6,6 +6,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useSubscription, useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { getPushDiagnostics } from '../../services/notifications';
+import { useChatUnreadStore } from '../../store/chatUnreadStore';
 import { ThemeColors } from '../../utils/themeColors';
 import { SCREEN_PADDING } from '../../utils/layout';
 
@@ -17,6 +18,7 @@ export default function ProfileScreen() {
   const { isAdmin } = useAdmin();
   const { mode, colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const unreadAnswers = useChatUnreadStore((s) => s.count);
   const styles = createStyles(colors);
 
   // Выход из аккаунта
@@ -191,6 +193,13 @@ export default function ProfileScreen() {
         >
           <FontAwesome name="comment-o" size={20} color={colors.primary} style={styles.menuIcon} />
           <Text style={[styles.menuText, { color: colors.text }]}>Чат с автором</Text>
+          {unreadAnswers > 0 && (
+            <View style={[styles.unreadBadge, { backgroundColor: colors.primary }]}>
+              <Text style={[styles.unreadBadgeText, { color: colors.onPrimary }]}>
+                {unreadAnswers > 9 ? '9+' : unreadAnswers}
+              </Text>
+            </View>
+          )}
           <Text style={[styles.menuArrow, { color: colors.textMuted }]}>›</Text>
         </TouchableOpacity>
 
@@ -330,6 +339,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   menuArrow: {
     fontSize: 24,
+  },
+  unreadBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  unreadBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   signOutButton: {
     marginHorizontal: SCREEN_PADDING,

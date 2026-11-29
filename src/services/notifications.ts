@@ -245,11 +245,13 @@ export const setupNotificationListeners = async () => {
 // ============================================
 // ПЕРЕХОД ПО ТАПУ НА УВЕДОМЛЕНИЕ
 // ============================================
-// data уведомления задают триггеры БД (023_push_queue.sql) и push-send:
+// data уведомления задают триггеры БД (023_push_queue.sql, 025_quiet_push.sql)
+// и push-send:
 //   { screen: 'slet-chat' }                      — новое сообщение в «Пожужжим»
 //   { screen: 'chat' }                           — сообщение от автора
 //   { screen: 'admin-chat', userId }             — сообщение автору от пользователя
 //   { screen: 'content', contentId }             — новая статья или комментарий
+//   { screen: 'quiet-question', questionId }     — новый «Тихий вопрос»
 
 export interface NotificationTarget {
   // Куда переходить
@@ -301,6 +303,18 @@ export const getNotificationRoute = (data: unknown): NotificationTarget | null =
         href: { pathname: '/content/[id]', params },
         path: `/content/${id}`,
         updateParams: params.commentId ? { commentId: params.commentId } : undefined,
+      };
+    }
+
+    case 'quiet-question': {
+      const questionId = payload.questionId;
+      if (typeof questionId !== 'string' && typeof questionId !== 'number') return null;
+
+      const id = String(questionId);
+
+      return {
+        href: { pathname: '/slet/quiet-question/[id]', params: { id } },
+        path: `/slet/quiet-question/${id}`,
       };
     }
 

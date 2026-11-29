@@ -882,6 +882,28 @@ export const markAuthorMessagesAsRead = async (userId: string): Promise<boolean>
   }
 };
 
+// Сколько ответов автора пользователь ещё не открыл: бейдж в профиле и на табе
+export const getUnreadAuthorMessagesCount = async (userId: string): Promise<number> => {
+  try {
+    const { count, error } = await supabase
+      .from('chat_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('sender', 'author')
+      .eq('read', false);
+
+    if (error) {
+      console.error('Ошибка подсчёта непрочитанных сообщений:', error.message);
+      return 0;
+    }
+
+    return count ?? 0;
+  } catch (error) {
+    console.error('Неожиданная ошибка при подсчёте непрочитанных:', error);
+    return 0;
+  }
+};
+
 // Удалить чат с пользователем (все сообщения)
 export const deleteChat = async (userId: string): Promise<boolean> => {
   try {

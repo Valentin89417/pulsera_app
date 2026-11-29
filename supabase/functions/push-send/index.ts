@@ -46,7 +46,7 @@ const RETRYABLE_TICKET_ERRORS = new Set([
 // иначе очередь будет вечно упираться в ту же проблему
 const RETRY_WINDOW_MS = 30 * 60 * 1000;
 
-type PushType = 'chat' | 'community' | 'articles' | 'comments';
+type PushType = 'chat' | 'community' | 'articles' | 'comments' | 'quiet';
 
 interface QueueRow {
   id: string;
@@ -64,6 +64,7 @@ interface ProfileRow {
   notif_community: boolean | null;
   notif_articles: boolean | null;
   notif_comments: boolean | null;
+  notif_quiet: boolean | null;
   active_screen: string | null;
   last_active_at: string | null;
 }
@@ -126,6 +127,8 @@ const isTypeEnabled = (profile: ProfileRow, type: PushType): boolean => {
       return profile.notif_articles !== false;
     case 'comments':
       return profile.notif_comments !== false;
+    case 'quiet':
+      return profile.notif_quiet !== false;
     default:
       return true;
   }
@@ -329,7 +332,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: profiles } = await supabase
     .from('profiles')
-    .select('id, notif_chat, notif_community, notif_articles, notif_comments, active_screen, last_active_at')
+    .select('id, notif_chat, notif_community, notif_articles, notif_comments, notif_quiet, active_screen, last_active_at')
     .in('id', userIds);
 
   const profilesById = new Map<string, ProfileRow>();

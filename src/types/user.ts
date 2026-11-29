@@ -64,4 +64,4 @@ export interface AdminChatUser {
 export type PushToken = Database['public']['Tables']['push_tokens']['Row'];
 
 // Типы уведомлений
-export type NotificationType = 'chat' | 'community' | 'articles' | 'comments';
+export type NotificationType = 'chat' | 'community' | 'articles' | 'comments' | 'quiet';

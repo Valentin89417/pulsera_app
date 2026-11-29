@@ -16,6 +16,7 @@ import { useFocusEffect } from 'expo-router/react-navigation';
 import { FontAwesome } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
+import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible';
 import { ThemeColors } from '../../../utils/themeColors';
 import { useAuthStore } from '../../../store/authStore';
 import {
@@ -45,6 +46,7 @@ export default function QuietQuestionDetailScreen() {
   const { user } = useAuthStore();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const styles = createStyles(colors);
 
   const [question, setQuestion] = useState<QuietQuestionView | null>(null);
@@ -359,7 +361,9 @@ export default function QuietQuestionDetailScreen() {
             {
               backgroundColor: colors.surface,
               borderTopColor: colors.border,
-              paddingBottom: insets.bottom + 8,
+              // При открытой клавиатуре системный отступ не нужен — иначе
+              // между кнопкой и клавиатурой появляется лишний зазор
+              paddingBottom: keyboardVisible ? 8 : insets.bottom + 8,
             },
           ]}
         >

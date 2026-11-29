@@ -7,13 +7,15 @@ import { useAuthStore } from '../store/authStore';
 import { useThemeStore } from '../store/themeStore';
 import { useDownloadStore } from '../store/downloadStore';
 import { useChatStore } from '../store/chatStore';
+import { useChatUnreadStore } from '../store/chatUnreadStore';
 import {
   addNotificationTapListener,
   getInitialNotificationRoute,
   setupNotificationListeners,
 } from '../services/notifications';
 import type { NotificationTarget } from '../services/notifications';
-import { updatePresence } from '../services/api';
+import { getUnreadAuthorMessagesCount, updatePresence } from '../services/api';
+import { supabase } from '../services/supabase';
 
 const ONBOARDING_KEY = '@pulsera_onboarding_done';
 
@@ -24,6 +26,7 @@ export default function RootLayout() {
   const { initialize, user, isInitialized, isLoading, refreshProfile } = useAuthStore();
   const { colors, loadTheme } = useThemeStore();
   const { loadDownloads } = useDownloadStore();
+  const setChatUnread = useChatUnreadStore((s) => s.setCount);
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(null);
   const [routerReady, setRouterReady] = useState(false);
 
@@ -72,6 +75,51 @@ export default function RootLayout() {
       subscription.remove();
     };
   }, [user?.id]);
+
+  // Непрочитанные ответы автора: бейдж в профиле должен работать, даже если
+  // push удалили вместе с другими уведомлениями. Realtime — пока приложение
+  // открыто, плюс пересчёт при возврате из фона.
+  useEffect(() => {
+    if (!user) {
+      setChatUnread(0);
+      return;
+    }
+
+    let active = true;
+
+    const refresh = async () => {
+      const count = await getUnreadAuthorMessagesCount(user.id);
+      if (active) setChatUnread(count);
+    };
+
+    refresh();
+
+    const channel = supabase
+      .channel(`chat-unread:${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'chat_messages',
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          refresh();
+        }
+      )
+      .subscribe();
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') refresh();
+    });
+
+    return () => {
+      active = false;
+      subscription.remove();
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id, setChatUnread]);
 
   const checkOnboarding = async () => {
     try {

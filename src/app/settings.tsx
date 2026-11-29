@@ -83,6 +83,7 @@ export default function SettingsScreen() {
   const [notifCommunity, setNotifCommunity] = useState(profile?.notif_community ?? true);
   const [notifArticles, setNotifArticles] = useState(profile?.notif_articles ?? true);
   const [notifComments, setNotifComments] = useState(profile?.notif_comments ?? true);
+  const [notifQuiet, setNotifQuiet] = useState(profile?.notif_quiet ?? true);
 
   // Переключение настройки уведомлений
   const handleToggleNotif = async (field: string, value: boolean) => {
@@ -91,6 +92,7 @@ export default function SettingsScreen() {
     setNotifCommunity(field === 'notif_community' ? value : notifCommunity);
     setNotifArticles(field === 'notif_articles' ? value : notifArticles);
     setNotifComments(field === 'notif_comments' ? value : notifComments);
+    setNotifQuiet(field === 'notif_quiet' ? value : notifQuiet);
 
     const { error } = await supabase
       .from('profiles')
@@ -104,6 +106,7 @@ export default function SettingsScreen() {
       setNotifCommunity(profile?.notif_community ?? true);
       setNotifArticles(profile?.notif_articles ?? true);
       setNotifComments(profile?.notif_comments ?? true);
+      setNotifQuiet(profile?.notif_quiet ?? true);
     }
   };
 
@@ -340,7 +343,7 @@ export default function SettingsScreen() {
               />
             </View>
 
-            <View style={styles.field}>
+            <View style={[styles.field, { borderBottomColor: colors.border }]}>
               <View style={styles.fieldLeft}>
                 <FontAwesome name="comment-o" size={18} color={colors.primary} style={styles.fieldIcon} />
                 <Text style={[styles.fieldLabel, { color: colors.text }]}>Ответы на комментарии</Text>
@@ -350,6 +353,19 @@ export default function SettingsScreen() {
                 onValueChange={(v) => handleToggleNotif('notif_comments', v)}
                 trackColor={{ false: colors.border, true: colors.primary }}
                 thumbColor={notifComments ? colors.textSecondary : colors.textSecondary}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <View style={styles.fieldLeft}>
+                <FontAwesome name="lock" size={18} color={colors.primary} style={styles.fieldIcon} />
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>Тихий вопрос</Text>
+              </View>
+              <Switch
+                value={notifQuiet}
+                onValueChange={(v) => handleToggleNotif('notif_quiet', v)}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor={notifQuiet ? colors.textSecondary : colors.textSecondary}
               />
             </View>
           </View>

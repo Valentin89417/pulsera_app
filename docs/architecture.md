@@ -278,6 +278,7 @@ D:\pulsera_app\
 - Группировка: `isConsecutive` — компактные отступы для последовательных сообщений
 - Доступ: только для подписки «Пробуждение»
 - Поле ввода: `minHeight: 44`, `maxHeight: 120`, нет gap при открытой клавиатуре
+- Непрочитанные ответы автора: `chat_messages.read` + `getUnreadAuthorMessagesCount`, стор `chatUnreadStore`. Бейдж с числом — на табе «Профиль» и в пункте «Чат с автором». Обновляется по Realtime и при возврате из фона, поэтому виден даже если push удалили
 
 ### Пожужжим (чат «Слёта»)
 - Доступ: все авторизованные пользователи
@@ -413,7 +414,7 @@ D:\pulsera_app\
 
 **Переход по тапу**
 
-- `data` уведомления задают триггеры БД (`023_push_queue.sql`) и `push-send`; клиент разбирает его в маршрут (`getNotificationRoute` в `src/services/notifications.ts`):
+- `data` уведомления задают триггеры БД (`023_push_queue.sql`, `025_quiet_push.sql`) и `push-send`; клиент разбирает его в маршрут (`getNotificationRoute` в `src/services/notifications.ts`):
 
 | `data.screen` | Куда ведёт | Событие |
 |---|---|---|
@@ -422,6 +423,9 @@ D:\pulsera_app\
 | `admin-chat` (+ `userId`) | `/admin/chat/[userId]` | сообщение автору от пользователя |
 | `content` (+ `contentId`) | `/content/[id]` | новая статья |
 | `content` (+ `contentId`, `commentId`) | `/content/[id]` → блок комментариев | ответ на комментарий |
+| `quiet-question` (+ `questionId`) | `/slet/quiet-question/[id]` | новый «Тихий вопрос» |
+
+- Новый «Тихий вопрос» (`025_quiet_push.sql`) уходит всем, кроме автора, с учётом `profiles.notif_quiet`. Отключить можно в настройках уведомлений.
 
 - Ответ на комментарий (`024_push_comment_link.sql`): `commentId` — id нового комментария. Статья прокручивается к блоку комментариев (`scrollToPosition` по `onLayout`), нужный комментарий подсвечивается фоном. Прокрутка повторяется, пока грузятся картинки статьи (пока блок меняет положение), и отключается, как только пользователь начал листать сам. Если статья уже открыта, `router.setParams({ commentId })` не создаёт второй экран, а прокручивает текущий.
 - Приложение уже открыто — `addNotificationResponseReceivedListener`; холодный старт — `getLastNotificationResponse()` + `clearLastNotificationResponse()` (ответ очищается, чтобы не переходить повторно при следующем запуске).
