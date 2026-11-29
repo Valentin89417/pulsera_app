@@ -1,13 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import storage from '../utils/storage';
 import { useAuthStore } from '../store/authStore';
 import { useThemeStore } from '../store/themeStore';
 import { useDownloadStore } from '../store/downloadStore';
 import { useChatStore } from '../store/chatStore';
-import { setupNotificationListeners } from '../services/notifications';
+import {
+  addNotificationTapListener,
+  getInitialNotificationRoute,
+  setupNotificationListeners,
+} from '../services/notifications';
+import type { NotificationTarget } from '../services/notifications';
 import { updatePresence } from '../services/api';
 
 const ONBOARDING_KEY = '@pulsera_onboarding_done';
@@ -21,6 +26,11 @@ export default function RootLayout() {
   const { loadDownloads } = useDownloadStore();
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(null);
   const [routerReady, setRouterReady] = useState(false);
+
+  // Текущий маршрут нужен обработчику push: чтобы не открыть второй экземпляр экрана
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
 
   // Инициализация
   useEffect(() => {
@@ -104,6 +114,43 @@ export default function RootLayout() {
       return;
     }
   }, [isInitialized, user, onboardingDone, isLoading, routerReady]);
+
+  // Переход по тапу на push: «Пожужжим», чат, статья.
+  // Холодный старт — getInitialNotificationRoute, приложение уже открыто — слушатель.
+  // Ждём инициализации и авторизации: уведомления приходят только своим пользователям.
+  useEffect(() => {
+    if (!user || !isInitialized || onboardingDone === null) return;
+
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+
+    const openTarget = (target: NotificationTarget | null) => {
+      if (!active || !target) return;
+      // Уже на этом экране — второй раз не открываем
+      if (target.path === pathnameRef.current) {
+        // Но если у уведомления есть уточнение (комментарий) — обновляем
+        // параметры на месте, экран сам прокрутится
+        if (target.updateParams) router.setParams(target.updateParams);
+        return;
+      }
+      router.push(target.href);
+    };
+
+    addNotificationTapListener(openTarget).then((remove) => {
+      if (active) {
+        unsubscribe = remove;
+      } else {
+        remove();
+      }
+    });
+
+    getInitialNotificationRoute().then(openTarget);
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [user?.id, isInitialized, onboardingDone]);
 
   // Загрузка
   if (!isInitialized || onboardingDone === null || isLoading) {

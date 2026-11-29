@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { supabase } from './supabase';
@@ -238,5 +239,129 @@ export const setupNotificationListeners = async () => {
     });
   } catch (error) {
     console.log('[Notifications] Failed to setup listeners:', error);
+  }
+};
+
+// ============================================
+// ПЕРЕХОД ПО ТАПУ НА УВЕДОМЛЕНИЕ
+// ============================================
+// data уведомления задают триггеры БД (023_push_queue.sql) и push-send:
+//   { screen: 'slet-chat' }                      — новое сообщение в «Пожужжим»
+//   { screen: 'chat' }                           — сообщение от автора
+//   { screen: 'admin-chat', userId }             — сообщение автору от пользователя
+//   { screen: 'content', contentId }             — новая статья или комментарий
+
+export interface NotificationTarget {
+  // Куда переходить
+  href: Href;
+  // Тот же маршрут строкой — чтобы не открывать второй экземпляр экрана
+  path: string;
+  // Если экран уже открыт: параметры, которые нужно обновить на месте
+  // (например, commentId, чтобы статья прокрутилась к комментарию)
+  updateParams?: Record<string, string>;
+}
+
+// Разбор data уведомления в маршрут приложения
+export const getNotificationRoute = (data: unknown): NotificationTarget | null => {
+  if (!data || typeof data !== 'object') return null;
+
+  const payload = data as Record<string, unknown>;
+
+  switch (payload.screen) {
+    case 'slet-chat':
+      return { href: '/slet/chat', path: '/slet/chat' };
+
+    case 'chat':
+      return { href: '/chat', path: '/chat' };
+
+    case 'admin-chat': {
+      const userId = payload.userId;
+      if (typeof userId !== 'string' || !userId) return null;
+
+      return {
+        href: { pathname: '/admin/chat/[userId]', params: { userId } },
+        path: `/admin/chat/${userId}`,
+      };
+    }
+
+    case 'content': {
+      const contentId = payload.contentId;
+      if (typeof contentId !== 'string' && typeof contentId !== 'number') return null;
+
+      const id = String(contentId);
+
+      // У комментария есть commentId: по нему статья прокручивается
+      // к блоку комментариев и подсвечивает нужный
+      const params: Record<string, string> = { id };
+      if (typeof payload.commentId === 'string' && payload.commentId) {
+        params.commentId = payload.commentId;
+      }
+
+      return {
+        href: { pathname: '/content/[id]', params },
+        path: `/content/${id}`,
+        updateParams: params.commentId ? { commentId: params.commentId } : undefined,
+      };
+    }
+
+    default:
+      return null;
+  }
+};
+
+// Идентификаторы уже обработанных ответов: холодный старт и слушатель
+// могут сообщить об одном и том же тапе
+const handledResponseIds = new Set<string>();
+
+// Тап, которым запустили приложение (холодный старт).
+// Ответ очищается, чтобы при следующем запуске не переходить снова.
+export const getInitialNotificationRoute = async (): Promise<NotificationTarget | null> => {
+  try {
+    const Notifications = await loadNotificationsModule();
+    if (!Notifications) return null;
+
+    const response = Notifications.getLastNotificationResponse();
+    if (!response) return null;
+
+    const id = response.notification.request.identifier;
+    Notifications.clearLastNotificationResponse();
+
+    if (handledResponseIds.has(id)) return null;
+    handledResponseIds.add(id);
+
+    // Реагируем только на обычный тап, не на кнопки действий
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return null;
+
+    return getNotificationRoute(response.notification.request.content.data);
+  } catch (error) {
+    console.log('[Notifications] Failed to read initial response:', error);
+    return null;
+  }
+};
+
+// Тап по уведомлению, когда приложение уже открыто.
+// Возвращает функцию отписки.
+export const addNotificationTapListener = async (
+  onRoute: (target: NotificationTarget) => void
+): Promise<() => void> => {
+  try {
+    const Notifications = await loadNotificationsModule();
+    if (!Notifications) return () => {};
+
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const id = response.notification.request.identifier;
+      if (handledResponseIds.has(id)) return;
+      handledResponseIds.add(id);
+
+      if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+
+      const target = getNotificationRoute(response.notification.request.content.data);
+      if (target) onRoute(target);
+    });
+
+    return () => subscription.remove();
+  } catch (error) {
+    console.log('[Notifications] Failed to add response listener:', error);
+    return () => {};
   }
 };
