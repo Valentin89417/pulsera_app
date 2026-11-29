@@ -15,6 +15,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../hooks/useTheme';
+import { useKeyboardVisible } from '../../hooks/useKeyboardVisible';
 import { ThemeColors } from '../../utils/themeColors';
 import { supabase } from '../../services/supabase';
 import {
@@ -53,6 +54,7 @@ export default function PozhuzhimScreen() {
   const { user } = useAuthStore();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const { setActiveChatScreen } = useChatStore();
 
   const [messages, setMessages] = useState<CommunityMessageWithProfile[]>([]);
@@ -311,8 +313,19 @@ export default function PozhuzhimScreen() {
         onSelect={handleArticleSelect}
       />
 
-      {/* Поле ввода */}
-      <View style={[styles.inputContainer, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+      {/* Поле ввода. paddingBottom — отступ под системную навигацию Android
+          (edge-to-edge): без него поле уходит под кнопки «треугольник/квадрат/чёрточки».
+          При открытой клавиатуре отступ не нужен — её уже учёл KeyboardAvoidingView. */}
+      <View
+        style={[
+          styles.inputContainer,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            paddingBottom: keyboardVisible ? 8 : insets.bottom + 8,
+          },
+        ]}
+      >
         {editingMessage && (
           <View style={[styles.editBar, { backgroundColor: colors.primary + '15' }]}>
             <FontAwesome name="pencil" size={12} color={colors.primary} />

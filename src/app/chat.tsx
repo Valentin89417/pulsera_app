@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '../store/authStore';
 import { useSubscription } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
+import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 import { ThemeColors } from '../utils/themeColors';
 import { supabase } from '../services/supabase';
 import { getChatMessages, sendChatMessage, editChatMessage, deleteChatMessage, markAuthorMessagesAsRead, getPopularArticles, searchArticles, updatePresence, ArticleMention } from '../services/api';
@@ -33,6 +34,7 @@ export default function ChatScreen() {
   const { hasAccess } = useSubscription();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -303,8 +305,19 @@ export default function ChatScreen() {
         onSelect={handleArticleSelect}
       />
 
-      {/* Поле ввода */}
-      <View style={[styles.inputContainer, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+      {/* Поле ввода. paddingBottom — отступ под системную навигацию Android
+          (edge-to-edge): без него поле уходит под кнопки навигации.
+          При открытой клавиатуре отступ не нужен — её уже учёл KeyboardAvoidingView. */}
+      <View
+        style={[
+          styles.inputContainer,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            paddingBottom: keyboardVisible ? 8 : insets.bottom + 8,
+          },
+        ]}
+      >
         {editingMessage && (
           <View style={[styles.editBar, { backgroundColor: colors.primary + '15' }]}>
             <FontAwesome name="pencil" size={12} color={colors.primary} />
