@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { FontAwesome } from '@expo/vector-icons';
 import { useTheme } from '../hooks/useTheme';
+import { useAnimationStore } from '../store/animationStore';
 import { ThemeColors } from '../utils/themeColors';
 
 interface PhotoCarouselProps {
@@ -34,6 +35,7 @@ const HEIGHT_ANIMATION_MS = 280;
 export function PhotoCarousel({ uris }: PhotoCarouselProps) {
   const { colors } = useTheme();
   const styles = createStyles(colors);
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
   const { width: screenWidth } = useWindowDimensions();
   const [activeIndex, setActiveIndex] = useState(0);
   // Пропорции (ширина / высота) по URL: от них зависит высота слайда
@@ -97,6 +99,11 @@ export function PhotoCarousel({ uris }: PhotoCarouselProps) {
       return;
     }
 
+    if (!animationsEnabled) {
+      animatedHeight.setValue(activeHeight);
+      return;
+    }
+
     const animation = Animated.timing(animatedHeight, {
       toValue: activeHeight,
       duration: HEIGHT_ANIMATION_MS,
@@ -108,7 +115,7 @@ export function PhotoCarousel({ uris }: PhotoCarouselProps) {
     animation.start();
 
     return () => animation.stop();
-  }, [activeHeight, animatedHeight]);
+  }, [activeHeight, animatedHeight, animationsEnabled]);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {

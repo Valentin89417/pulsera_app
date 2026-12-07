@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome } from '@expo/vector-icons';
 import { useTheme } from '../hooks/useTheme';
+import { useAnimationStore } from '../store/animationStore';
 import { ThemeColors } from '../utils/themeColors';
 
 interface PremiumGateProps {
@@ -25,6 +26,7 @@ const tierDescriptions: Record<string, string> = {
 export function PremiumGate({ children, requiredTier, contentTitle }: PremiumGateProps) {
   const router = useRouter();
   const { colors } = useTheme();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
 
   if (requiredTier === 'free') {
     return <>{children}</>;
@@ -41,7 +43,7 @@ export function PremiumGate({ children, requiredTier, contentTitle }: PremiumGat
       <Modal
         visible={true}
         transparent={true}
-        animationType="fade"
+        animationType={animationsEnabled ? 'fade' : 'none'}
         statusBarTranslucent
       >
         <View style={styles.modalOverlay}>

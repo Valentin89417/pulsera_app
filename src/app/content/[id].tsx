@@ -502,8 +502,8 @@ export default function ContentDetailScreen() {
                 <Text style={styles.premiumText}>Премиум</Text>
               </View>
             )}
-            <DownloadButton item={content} bordered />
-            <BookmarkButton contentId={content.id} bordered />
+            <DownloadButton item={content} />
+            <BookmarkButton contentId={content.id} />
           </View>
         </View>
 

@@ -18,6 +18,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from '../../../hooks/useAuth';
 import { useTheme } from '../../../hooks/useTheme';
+import { useAnimationStore } from '../../../store/animationStore';
 import { ThemeColors } from '../../../utils/themeColors';
 import { supabase } from '../../../services/supabase';
 import {
@@ -46,6 +47,7 @@ export default function AdminChatDialogScreen() {
   const { isAdmin } = useAdmin();
   const { user } = useAuthStore();
   const { colors } = useTheme();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
   const insets = useSafeAreaInsets();
   const { setActiveChatScreen } = useChatStore();
 
@@ -404,7 +406,7 @@ export default function AdminChatDialogScreen() {
       <Modal
         visible={deleteModalVisible}
         transparent
-        animationType="fade"
+        animationType={animationsEnabled ? 'fade' : 'none'}
         onRequestClose={() => setDeleteModalVisible(false)}
       >
         <View style={styles.modalOverlay}>

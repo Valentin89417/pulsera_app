@@ -18,6 +18,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
+import { useAnimationStore } from '../../store/animationStore';
 import { ThemeColors } from '../../utils/themeColors';
 import { SCREEN_PADDING } from '../../utils/layout';
 import {
@@ -41,6 +42,7 @@ export default function MakDecksAdminScreen() {
   const router = useRouter();
   const { isAdmin } = useAdmin();
   const { colors } = useTheme();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
   const insets = useSafeAreaInsets();
   const styles = createStyles(colors);
 
@@ -428,7 +430,7 @@ export default function MakDecksAdminScreen() {
       <Modal
         visible={showModal}
         transparent
-        animationType="slide"
+        animationType={animationsEnabled ? 'slide' : 'none'}
         onRequestClose={() => setShowModal(false)}
       >
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
@@ -514,7 +516,7 @@ export default function MakDecksAdminScreen() {
       <Modal
         visible={!!confirmTarget}
         transparent
-        animationType="fade"
+        animationType={animationsEnabled ? 'fade' : 'none'}
         onRequestClose={() => setConfirmTarget(null)}
       >
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>

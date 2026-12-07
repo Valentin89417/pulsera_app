@@ -8,6 +8,7 @@ import { useThemeStore } from '../store/themeStore';
 import { useDownloadStore } from '../store/downloadStore';
 import { useChatStore } from '../store/chatStore';
 import { useChatUnreadStore } from '../store/chatUnreadStore';
+import { useAnimationStore } from '../store/animationStore';
 import {
   addNotificationTapListener,
   getInitialNotificationRoute,
@@ -27,6 +28,8 @@ export default function RootLayout() {
   const { colors, loadTheme } = useThemeStore();
   const { loadDownloads } = useDownloadStore();
   const setChatUnread = useChatUnreadStore((s) => s.setCount);
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
+  const loadAnimations = useAnimationStore((s) => s.load);
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(null);
   const [routerReady, setRouterReady] = useState(false);
 
@@ -41,6 +44,7 @@ export default function RootLayout() {
     checkOnboarding();
     loadTheme();
     loadDownloads();
+    loadAnimations();
     setupNotificationListeners().catch(() => {});
   }, []);
 
@@ -212,7 +216,13 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style={colors.statusBar} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          // Отключение анимаций в настройках действует и на переходы экранов
+          animation: animationsEnabled ? 'default' : 'none',
+        }}
+      >
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />

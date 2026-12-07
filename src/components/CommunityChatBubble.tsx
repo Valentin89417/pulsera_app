@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal, TouchableOpacity, Image } from 'react-native';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 import { FontAwesome } from '@expo/vector-icons';
 import { useTheme } from '../hooks/useTheme';
+import { useAnimationStore } from '../store/animationStore';
 import { ThemeColors } from '../utils/themeColors';
 import { parseMessageWithArticles, ArticleMention } from './ArticleMention';
 
@@ -31,8 +33,12 @@ export function CommunityChatBubble({
   const { colors } = useTheme();
   const styles = createStyles(colors, isOwn, isConsecutive);
   const [showMenu, setShowMenu] = useState(false);
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
 
   const parts = parseMessageWithArticles(message);
+
+  // Анимируем только свежие сообщения: история при открытии чата не «прыгает»
+  const isFresh = Date.now() - new Date(createdAt).getTime() < 15_000;
 
   const date = new Date(createdAt);
   const hours = date.getHours().toString().padStart(2, '0');
@@ -52,7 +58,10 @@ export function CommunityChatBubble({
 
   return (
     <>
-      <View style={styles.container}>
+      <Animated.View
+        style={styles.container}
+        entering={isFresh && animationsEnabled ? FadeInUp.duration(180) : undefined}
+      >
         {/* Аватар + имя (только для чужих сообщений, если не consecutive) */}
         {!isOwn && !isConsecutive && (
           <View style={styles.authorRow}>
@@ -90,13 +99,13 @@ export function CommunityChatBubble({
             </View>
           </View>
         </Pressable>
-      </View>
+      </Animated.View>
 
       {/* Контекстное меню */}
       <Modal
         visible={showMenu}
         transparent
-        animationType="fade"
+        animationType={animationsEnabled ? 'fade' : 'none'}
         onRequestClose={() => setShowMenu(false)}
       >
         <TouchableOpacity

@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal, TouchableOpacity } from 'react-native';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 import { FontAwesome } from '@expo/vector-icons';
 import { useTheme } from '../hooks/useTheme';
+import { useAnimationStore } from '../store/animationStore';
 import { ThemeColors } from '../utils/themeColors';
 import { parseMessageWithArticles, ArticleMention } from './ArticleMention';
 import { supabase } from '../services/supabase';
@@ -42,8 +44,12 @@ export function ChatBubble({ message, sender, createdAt, read, isOwn, isConsecut
   const styles = createStyles(colors, isOwn, isConsecutive);
   const [showMenu, setShowMenu] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ x: 0, y: 0 });
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
 
   const parts = parseMessageWithArticles(message);
+
+  // Анимируем только свежие сообщения: история при открытии чата не «прыгает»
+  const isFresh = Date.now() - new Date(createdAt).getTime() < 15_000;
 
   const time = new Date(createdAt).toLocaleTimeString('ru-RU', {
     hour: '2-digit',
@@ -57,7 +63,10 @@ export function ChatBubble({ message, sender, createdAt, read, isOwn, isConsecut
 
   return (
     <>
-      <View style={styles.container}>
+      <Animated.View
+        style={styles.container}
+        entering={isFresh && animationsEnabled ? FadeInUp.duration(180) : undefined}
+      >
         <Pressable onLongPress={handleLongPress} delayLongPress={300}>
           <View style={styles.bubble}>
             <Text style={styles.text}>
@@ -87,13 +96,13 @@ export function ChatBubble({ message, sender, createdAt, read, isOwn, isConsecut
             </View>
           </View>
         </Pressable>
-      </View>
+      </Animated.View>
 
       {/* Контекстное меню */}
       <Modal
         visible={showMenu}
         transparent
-        animationType="fade"
+        animationType={animationsEnabled ? 'fade' : 'none'}
         onRequestClose={() => setShowMenu(false)}
       >
         <TouchableOpacity

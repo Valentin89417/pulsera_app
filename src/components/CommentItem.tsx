@@ -1,6 +1,15 @@
+import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import Animated, {
+  FadeInUp,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { CommentWithAuthor } from '../types';
 import { useTheme } from '../hooks/useTheme';
+import { useAnimationStore } from '../store/animationStore';
 import { ThemeColors } from '../utils/themeColors';
 
 interface CommentItemProps {
@@ -43,12 +52,63 @@ export function CommentItem({ comment, currentUserId, onReply, onEdit, onDelete,
   };
 
   const styles = createStyles(colors);
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
+
+  // Анимируем только свежие комментарии: при открытии статьи лента не «прыгает»
+  const isFresh = Date.now() - new Date(comment.created_at).getTime() < 15_000;
+
+  // Подсветка комментария из push: два-три пульса, затем плавно гаснет
+  const highlightOpacity = useSharedValue(0);
+  const [highlightVisible, setHighlightVisible] = useState(false);
+
+  useEffect(() => {
+    if (!isHighlighted) {
+      setHighlightVisible(false);
+      highlightOpacity.value = 0;
+      return;
+    }
+
+    setHighlightVisible(true);
+
+    if (!animationsEnabled) {
+      // Без анимаций — статичная подсветка на несколько секунд
+      highlightOpacity.value = 1;
+      const timer = setTimeout(() => setHighlightVisible(false), 3000);
+      return () => clearTimeout(timer);
+    }
+
+    highlightOpacity.value = withRepeat(
+      withTiming(1, { duration: 520 }),
+      3,
+      true,
+      (finished) => {
+        if (finished) {
+          highlightOpacity.value = withTiming(0, { duration: 1400 });
+        }
+      }
+    );
+  }, [isHighlighted, animationsEnabled, highlightOpacity]);
+
+  const highlightStyle = useAnimatedStyle(() => ({
+    // Максимум — примерно как primaryAlpha13: текст остаётся читаемым
+    opacity: highlightOpacity.value * 0.14,
+  }));
 
   return (
-    <View style={[styles.wrapper, isReply && styles.replyWrapper]}>
+    <Animated.View
+      style={[styles.wrapper, isReply && styles.replyWrapper]}
+      entering={isFresh && animationsEnabled ? FadeInUp.duration(180) : undefined}
+    >
       {isReply && <View style={styles.replyLine} />}
 
-      <View style={[styles.container, isHighlighted && styles.highlighted]}>
+      <View style={styles.container}>
+        {highlightVisible && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.highlight, highlightStyle]}
+          />
+        )}
+
         <View style={[styles.avatar, isReply && styles.replyAvatar]}>
           <Text style={[styles.avatarText, isReply && styles.replyAvatarText]}>
             {avatarLetter}
@@ -90,7 +150,7 @@ export function CommentItem({ comment, currentUserId, onReply, onEdit, onDelete,
           </View>
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -113,11 +173,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flexDirection: 'row',
   },
-  highlighted: {
-    backgroundColor: colors.primaryAlpha10,
+  // Подсветка лежит поверх, не сдвигая текст и аватар
+  highlight: {
+    position: 'absolute',
+    left: -8,
+    right: -8,
+    top: -4,
+    bottom: -4,
     borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    backgroundColor: colors.primary,
   },
   avatar: {
     width: 36,

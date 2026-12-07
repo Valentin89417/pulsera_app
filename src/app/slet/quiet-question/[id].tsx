@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,12 +11,21 @@ import {
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
+import Animated, {
+  Easing,
+  FadeInUp,
+  SlideInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { FontAwesome } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
 import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible';
+import { useAnimationStore } from '../../../store/animationStore';
 import { ThemeColors } from '../../../utils/themeColors';
 import { useAuthStore } from '../../../store/authStore';
 import {
@@ -42,11 +51,12 @@ const ANSWER_MAX_LENGTH = 1000;
 // Детальная «Тихого вопроса»: карта, вопрос, анонимные ответы
 export default function QuietQuestionDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, reveal } = useLocalSearchParams<{ id: string; reveal?: string }>();
   const { user } = useAuthStore();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
   const styles = createStyles(colors);
 
   const [question, setQuestion] = useState<QuietQuestionView | null>(null);
@@ -78,6 +88,36 @@ export default function QuietQuestionDetailScreen() {
       loadQuestion();
     }, [loadQuestion])
   );
+
+  // Карта «выпадает» после публикации: поворот от ребра к лицу
+  const flip = useSharedValue(reveal === '1' ? 90 : 0);
+  const cardOpacity = useSharedValue(reveal === '1' ? 0 : 1);
+  const revealedRef = useRef(false);
+
+  useEffect(() => {
+    if (reveal !== '1' || !question || revealedRef.current) return;
+
+    revealedRef.current = true;
+
+    // С выключенными анимациями карта показывается сразу
+    if (!animationsEnabled) {
+      flip.value = 0;
+      cardOpacity.value = 1;
+      return;
+    }
+
+    flip.value = withTiming(0, { duration: 650, easing: Easing.out(Easing.cubic) });
+    cardOpacity.value = withTiming(1, { duration: 300 });
+  }, [reveal, question?.id, animationsEnabled, flip, cardOpacity]);
+
+  const cardRevealStyle = useAnimatedStyle(() => ({
+    opacity: cardOpacity.value,
+    transform: [
+      { perspective: 900 },
+      { rotateY: `${flip.value}deg` },
+      { scale: 0.96 + (1 - flip.value / 90) * 0.04 },
+    ],
+  }));
 
   // Назад в ленту; при прямом открытии — фолбэк на список
   const handleBack = () => {
@@ -249,11 +289,13 @@ export default function QuietQuestionDetailScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Карта — момент раскрытия после публикации */}
-        <Image
-          source={{ uri: question.card_image_url }}
-          style={[styles.cardImage, { backgroundColor: colors.surfaceLight }]}
-          resizeMode="contain"
-        />
+        <Animated.View style={cardRevealStyle}>
+          <Image
+            source={{ uri: question.card_image_url }}
+            style={[styles.cardImage, { backgroundColor: colors.surfaceLight }]}
+            resizeMode="contain"
+          />
+        </Animated.View>
 
         <Text style={[styles.question, { color: colors.text }]}>{question.question}</Text>
 
@@ -328,15 +370,28 @@ export default function QuietQuestionDetailScreen() {
             Пока никто не ответил. Ваш ответ может стать первым.
           </Text>
         ) : (
-          answers.map((answer, index) => (
-            <QuietAnswerItem
-              key={answer.id}
-              index={index + 1}
-              answer={answer}
-              canEdit={answer.is_own && editOpen}
-              onEdit={handleStartEdit}
-            />
-          ))
+          answers.map((answer, index) => {
+            // Анимируем только свежий ответ — остальные уже были при открытии
+            const isFresh = Date.now() - new Date(answer.created_at).getTime() < 15_000;
+
+            return (
+              <Animated.View
+                key={answer.id}
+                entering={
+                  animationsEnabled && isFresh
+                    ? FadeInUp.duration(200)
+                    : undefined
+                }
+              >
+                <QuietAnswerItem
+                  index={index + 1}
+                  answer={answer}
+                  canEdit={answer.is_own && editOpen}
+                  onEdit={handleStartEdit}
+                />
+              </Animated.View>
+            );
+          })
         )}
 
         {!archived && ownAnswer && !editingAnswerId && (
@@ -355,7 +410,8 @@ export default function QuietQuestionDetailScreen() {
 
       {/* Композер закреплён внизу: клавиатура его не перекрывает */}
       {showComposer && (
-        <View
+        <Animated.View
+          entering={animationsEnabled ? SlideInDown.duration(260) : undefined}
           style={[
             styles.footer,
             {
@@ -434,7 +490,7 @@ export default function QuietQuestionDetailScreen() {
               )}
             </TouchableOpacity>
           )}
-        </View>
+        </Animated.View>
       )}
     </KeyboardAvoidingView>
   );

@@ -17,6 +17,7 @@ import { supabase } from '../services/supabase';
 import { useAuthStore } from '../store/authStore';
 import { useAdmin } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
+import { useAnimationStore } from '../store/animationStore';
 import { ThemeColors } from '../utils/themeColors';
 import { CommentWithAuthor } from '../types';
 import { CommentItem } from './CommentItem';
@@ -33,6 +34,7 @@ export function CommentsSection({ contentId, replyTo, highlightId }: CommentsSec
   const { user } = useAuthStore();
   const { isAdmin } = useAdmin();
   const { colors } = useTheme();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
   const [comments, setComments] = useState<CommentWithAuthor[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -190,7 +192,7 @@ export function CommentsSection({ contentId, replyTo, highlightId }: CommentsSec
 
       <Modal
         visible={showModal}
-        animationType="slide"
+        animationType={animationsEnabled ? 'slide' : 'none'}
         transparent
         onRequestClose={handleClose}
       >

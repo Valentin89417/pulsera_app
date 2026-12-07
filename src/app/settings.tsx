@@ -5,6 +5,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../hooks/useTheme';
 import { useAuthStore } from '../store/authStore';
+import { useAnimationStore } from '../store/animationStore';
 import { updateProfile } from '../services/api';
 import { supabase } from '../services/supabase';
 import { uploadFile } from '../utils/upload';
@@ -69,6 +70,8 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { profile, user, updateProfile: updateStoreProfile } = useAuthStore();
   const { colors } = useTheme();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
+  const setAnimationsEnabled = useAnimationStore((s) => s.setEnabled);
   const styles = createStyles(colors);
 
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
@@ -370,6 +373,30 @@ export default function SettingsScreen() {
             </View>
           </View>
         </View>
+
+        {/* Интерфейс */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Интерфейс</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface }]}>
+            <View style={[styles.field, { borderBottomWidth: 0 }]}>
+              <View style={styles.fieldLeft}>
+                <FontAwesome name="magic" size={18} color={colors.primary} style={styles.fieldIcon} />
+                <View style={styles.animationLabel}>
+                  <Text style={[styles.fieldLabel, { color: colors.text }]}>Анимации</Text>
+                  <Text style={[styles.animationHint, { color: colors.textMuted }]}>
+                    Переходы, появление карточек и подсветки
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={animationsEnabled}
+                onValueChange={setAnimationsEnabled}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor={animationsEnabled ? colors.textSecondary : colors.textSecondary}
+              />
+            </View>
+          </View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -486,6 +513,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   fieldLabel: {
     fontSize: 14,
     flexShrink: 1,
+  },
+  animationLabel: {
+    flex: 1,
+  },
+  animationHint: {
+    fontSize: 11,
+    marginTop: 2,
+    lineHeight: 15,
   },
   fieldInput: {
     flex: 1,

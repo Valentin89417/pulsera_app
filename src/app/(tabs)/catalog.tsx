@@ -14,13 +14,17 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FadeInDown } from 'react-native-reanimated';
 import { FontAwesome } from '@expo/vector-icons';
 import { getContent, getCategories } from '../../services/api';
 import { ContentItem, ContentType } from '../../types';
 import { DownloadButton } from '../../components/DownloadButton';
 import { BookmarkButton } from '../../components/BookmarkButton';
+import { PressableScale } from '../../components/PressableScale';
+import { AnimatedChip } from '../../components/AnimatedChip';
 import { useTheme } from '../../hooks/useTheme';
 import { useAdmin } from '../../hooks/useAuth';
+import { useAnimationStore } from '../../store/animationStore';
 import { ThemeColors } from '../../utils/themeColors';
 import { getPublishDate, isScheduled } from '../../utils/contentPublish';
 import { getContentCoverUrl } from '../../utils/gallery';
@@ -123,9 +127,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: 10,
     gap: 6,
   },
-  filterButtonActive: {
-    backgroundColor: colors.primary,
-  },
   filterText: {
     color: colors.textSecondary,
     fontSize: 14,
@@ -149,9 +150,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     gap: 6,
-  },
-  categoryButtonActive: {
-    backgroundColor: colors.primary,
   },
   categoryText: {
     color: colors.primary,
@@ -316,6 +314,7 @@ export default function CatalogScreen() {
   const params = useLocalSearchParams<{ category?: string }>();
   const { colors } = useTheme();
   const { isAdmin } = useAdmin();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
   const insets = useSafeAreaInsets();
   const styles = createStyles(colors);
   const { width: screenWidth } = useWindowDimensions();
@@ -468,16 +467,28 @@ export default function CatalogScreen() {
     return buckets;
   }, [content, aspects, columnWidth]);
 
+  // Порядок карточки — для каскадного появления
+  const orderById = useMemo(() => {
+    const map = new Map<string, number>();
+    content.forEach((item, index) => map.set(item.id, index));
+    return map;
+  }, [content]);
+
   const renderCard = (item: ContentItem) => {
     const cover = getCoverUrl(item);
     const aspect = getCardAspect(item, aspects);
+    const order = orderById.get(item.id) ?? 0;
 
     return (
-      <TouchableOpacity
+      <PressableScale
         key={item.id}
         style={styles.card}
         onPress={() => router.push(`/content/${item.id}`)}
-        activeOpacity={0.8}
+        entering={
+          animationsEnabled
+            ? FadeInDown.duration(220).delay(Math.min(order, 10) * 25)
+            : undefined
+        }
       >
         <View style={[styles.media, { aspectRatio: aspect }]}>
           {cover ? (
@@ -523,7 +534,7 @@ export default function CatalogScreen() {
             {new Date(getPublishDate(item)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
           </Text>
         </View>
-      </TouchableOpacity>
+      </PressableScale>
     );
   };
 
@@ -566,11 +577,11 @@ export default function CatalogScreen() {
           contentContainerStyle={styles.filtersList}
           keyExtractor={(item) => item.key}
           renderItem={({ item }) => (
-            <TouchableOpacity
-              style={[
-                styles.filterButton,
-                activeFilter === item.key && styles.filterButtonActive,
-              ]}
+            <AnimatedChip
+              active={activeFilter === item.key}
+              activeColor={colors.primary}
+              inactiveColor={colors.surface}
+              style={styles.filterButton}
               onPress={() => setActiveFilter(item.key)}
             >
               <FontAwesome name={item.icon as any} size={14} color={activeFilter === item.key ? colors.onPrimary : colors.textSecondary} />
@@ -582,7 +593,7 @@ export default function CatalogScreen() {
               >
                 {item.label}
               </Text>
-            </TouchableOpacity>
+            </AnimatedChip>
           )}
         />
       </View>
@@ -598,11 +609,11 @@ export default function CatalogScreen() {
             renderItem={({ item }) => {
               const isActive = item.name === activeCategory;
               return (
-                <TouchableOpacity
-                  style={[
-                    styles.categoryButton,
-                    isActive && styles.categoryButtonActive,
-                  ]}
+                <AnimatedChip
+                  active={isActive}
+                  activeColor={colors.primary}
+                  inactiveColor={colors.primaryAlpha13}
+                  style={styles.categoryButton}
                   onPress={() => setActiveCategory(isActive ? null : item.name)}
                 >
                   <FontAwesome
@@ -629,7 +640,7 @@ export default function CatalogScreen() {
                       {item.count}
                     </Text>
                   )}
-                </TouchableOpacity>
+                </AnimatedChip>
               );
             }}
           />

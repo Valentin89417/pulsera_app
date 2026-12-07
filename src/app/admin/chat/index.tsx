@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { FontAwesome } from '@expo/vector-icons';
 import { useAdmin } from '../../../hooks/useAuth';
 import { useTheme } from '../../../hooks/useTheme';
+import { useAnimationStore } from '../../../store/animationStore';
 import { ThemeColors } from '../../../utils/themeColors';
 import { getAdminChatUsers, deleteChat, shareChatAsMarkdown, AdminChatUser } from '../../../services/api';
 
@@ -22,6 +23,7 @@ export default function AdminChatListScreen() {
   const router = useRouter();
   const { isAdmin } = useAdmin();
   const { colors } = useTheme();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
 
   const [chatUsers, setChatUsers] = useState<AdminChatUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -219,7 +221,7 @@ export default function AdminChatListScreen() {
       <Modal
         visible={deleteModalVisible}
         transparent
-        animationType="fade"
+        animationType={animationsEnabled ? 'fade' : 'none'}
         onRequestClose={() => setDeleteModalVisible(false)}
       >
         <View style={styles.modalOverlay}>

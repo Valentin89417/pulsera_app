@@ -3,15 +3,25 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  Pressable,
 } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
 import { CACHE_KEY, CACHE_TTL, loadWithCache } from '../utils/ttlCache';
+import { useAnimationStore } from '../store/animationStore';
 import { getSetting } from '../services/api';
 import {
   getWeekEvents,
@@ -46,7 +56,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 14,
   },
-  dayButton: {
+  dayPill: {
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -54,25 +64,22 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minWidth: 44,
     marginHorizontal: 4,
   },
-  dayButtonToday: {
-    backgroundColor: colors.primary,
-  },
   dayName: {
     fontSize: 12,
     color: colors.textMuted,
     marginBottom: 4,
     fontWeight: '500',
   },
-  dayNameToday: {
-    color: colors.onPrimary,
-  },
   dayNumber: {
     fontSize: 16,
     fontWeight: '600',
     color: colors.text,
   },
-  dayNumberToday: {
-    color: colors.onPrimary,
+  eventDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    marginTop: 4,
   },
   eventsContainer: {
     paddingHorizontal: 16,
@@ -140,9 +147,79 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
 });
 
+interface DayChipProps {
+  day: Date;
+  selected: boolean;
+  today: boolean;
+  hasEvents: boolean;
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
+  onPress: () => void;
+}
+
+// День недели с «пилюлей»: она пружинно появляется у выбранной даты
+function DayChip({ day, selected, today, hasEvents, colors, styles, onPress }: DayChipProps) {
+  const selectedProgress = useSharedValue(selected ? 1 : 0);
+  const pressed = useSharedValue(1);
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
+
+  useEffect(() => {
+    // Без анимаций «пилюля» просто переключается
+    selectedProgress.value = animationsEnabled
+      ? withSpring(selected ? 1 : 0, { damping: 18, stiffness: 220 })
+      : selected ? 1 : 0;
+  }, [selected, animationsEnabled, selectedProgress]);
+
+  const pillStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      selectedProgress.value,
+      [0, 1],
+      ['rgba(0,0,0,0)', colors.primary]
+    ),
+    transform: [{ scale: (0.92 + selectedProgress.value * 0.08) * pressed.value }],
+  }));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => {
+        if (!animationsEnabled) return;
+        pressed.value = withTiming(0.94, { duration: 80 });
+      }}
+      onPressOut={() => {
+        if (!animationsEnabled) return;
+        pressed.value = withSpring(1, { damping: 14, stiffness: 320 });
+      }}
+    >
+      <Animated.View style={[styles.dayPill, pillStyle]}>
+        <Text
+          style={[
+            styles.dayName,
+            selected ? { color: colors.onPrimary } : today ? { color: colors.primary } : null,
+          ]}
+        >
+          {formatDayHeader(day)}
+        </Text>
+        <Text style={[styles.dayNumber, selected ? { color: colors.onPrimary } : null]}>
+          {formatDayNumber(day)}
+        </Text>
+        {hasEvents && (
+          <View
+            style={[
+              styles.eventDot,
+              { backgroundColor: selected ? colors.onPrimary : colors.primary },
+            ]}
+          />
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export function WeekCalendar() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
 
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selectedDay, setSelectedDay] = useState<Date>(new Date());
@@ -253,55 +330,29 @@ export function WeekCalendar() {
               day.getDate() === selectedDay.getDate() &&
               day.getMonth() === selectedDay.getMonth() &&
               day.getFullYear() === selectedDay.getFullYear();
-            const hasEvents = getEventsForDay(day).length > 0;
 
             return (
-              <TouchableOpacity
+              <DayChip
                 key={index}
-                style={[
-                  styles.dayButton,
-                  dayIsToday && styles.dayButtonToday,
-                  isSelected && !dayIsToday && {
-                    backgroundColor: colors.primaryAlpha20,
-                  },
-                ]}
+                day={day}
+                selected={isSelected}
+                today={dayIsToday}
+                hasEvents={getEventsForDay(day).length > 0}
+                colors={colors}
+                styles={styles}
                 onPress={() => setSelectedDay(day)}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.dayName,
-                    dayIsToday && styles.dayNameToday,
-                  ]}
-                >
-                  {formatDayHeader(day)}
-                </Text>
-                <Text
-                  style={[
-                    styles.dayNumber,
-                    dayIsToday && styles.dayNumberToday,
-                  ]}
-                >
-                  {formatDayNumber(day)}
-                </Text>
-                {hasEvents && !dayIsToday && (
-                  <View
-                    style={{
-                      width: 4,
-                      height: 4,
-                      borderRadius: 2,
-                      backgroundColor: colors.primary,
-                      marginTop: 4,
-                    }}
-                  />
-                )}
-              </TouchableOpacity>
+              />
             );
           })}
         </ScrollView>
 
-        {/* События выбранного дня */}
-        <View style={styles.eventsContainer}>
+        {/* События выбранного дня: при смене дня — кроссфейд */}
+        <Animated.View
+          key={selectedDay.toDateString()}
+          entering={animationsEnabled ? FadeIn.duration(200) : undefined}
+          exiting={animationsEnabled ? FadeOut.duration(120) : undefined}
+          style={styles.eventsContainer}
+        >
           <Text style={styles.eventsDate}>{formatDateTitle(selectedDay)}</Text>
 
           {selectedDayEvents.length === 0 ? (
@@ -329,7 +380,7 @@ export function WeekCalendar() {
               </View>
             ))
           )}
-        </View>
+        </Animated.View>
       </View>
     </View>
   );

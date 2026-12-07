@@ -16,6 +16,7 @@ import { useFocusEffect } from 'expo-router/react-navigation';
 import { FontAwesome } from '@expo/vector-icons';
 import { useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
+import { useAnimationStore } from '../../store/animationStore';
 import { ThemeColors } from '../../utils/themeColors';
 import { SCREEN_PADDING } from '../../utils/layout';
 import {
@@ -49,6 +50,7 @@ export default function DailyCardsAdminScreen() {
   const router = useRouter();
   const { isAdmin } = useAdmin();
   const { colors } = useTheme();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
   const styles = createStyles(colors);
 
   const [cards, setCards] = useState<DailyCard[]>([]);
@@ -367,7 +369,7 @@ export default function DailyCardsAdminScreen() {
       </ScrollView>
 
       {/* Модалка создания/редактирования */}
-      <Modal visible={showModal} animationType="slide" transparent>
+      <Modal visible={showModal} animationType={animationsEnabled ? 'slide' : 'none'} transparent>
         <View style={styles.modalOverlay}>
           <View style={styles.modal}>
             <ScrollView showsVerticalScrollIndicator={false}>

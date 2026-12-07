@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { FontAwesome } from '@expo/vector-icons';
 import { useAuthStore } from '../store/authStore';
+import { useAnimationStore } from '../store/animationStore';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
 import { SCREEN_PADDING } from '../utils/layout';
@@ -49,6 +50,7 @@ export default function DiaryScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
   const { colors } = useTheme();
+  const animationsEnabled = useAnimationStore((s) => s.enabled);
   const styles = createStyles(colors);
 
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
@@ -170,7 +172,7 @@ export default function DiaryScreen() {
       />
 
       {/* Модалка с полноразмерным фото */}
-      <Modal visible={!!selectedImage} transparent animationType="fade">
+      <Modal visible={!!selectedImage} transparent animationType={animationsEnabled ? 'fade' : 'none'}>
         <View style={styles.imageModalOverlay}>
           <TouchableOpacity
             style={styles.imageModalClose}

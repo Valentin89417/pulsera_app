@@ -17,6 +17,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../hooks/useTheme';
 import { ThemeColors } from '../../../utils/themeColors';
+import { PressableScale } from '../../../components/PressableScale';
 import { getAvailableMakDecks, createQuietQuestion } from '../../../services/api';
 import { AvailableMakDeck } from '../../../types/quiet';
 
@@ -73,8 +74,12 @@ export default function NewQuietQuestionScreen() {
       return;
     }
 
-    // Заменяем экран создания детальной — чтобы «назад» вело в ленту
-    router.replace(`/slet/quiet-question/${result.id}`);
+    // Заменяем экран создания детальной — чтобы «назад» вело в ленту.
+    // reveal=1 включает анимацию «карта выпала» на детальном экране
+    router.replace({
+      pathname: '/slet/quiet-question/[id]',
+      params: { id: result.id, reveal: '1' },
+    });
   };
 
   return (
@@ -148,9 +153,8 @@ export default function NewQuietQuestionScreen() {
             {decks.map((deck) => {
               const selected = deck.id === selectedDeckId;
               return (
-                <TouchableOpacity
+                <PressableScale
                   key={deck.id}
-                  activeOpacity={0.85}
                   onPress={() => setSelectedDeckId(deck.id)}
                   style={[
                     styles.deckCard,
@@ -186,7 +190,7 @@ export default function NewQuietQuestionScreen() {
                     size={20}
                     color={selected ? colors.primary : colors.textMuted}
                   />
-                </TouchableOpacity>
+                </PressableScale>
               );
             })}
           </View>
