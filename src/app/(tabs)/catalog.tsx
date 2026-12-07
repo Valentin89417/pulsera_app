@@ -25,6 +25,7 @@ import { ThemeColors } from '../../utils/themeColors';
 import { getPublishDate, isScheduled } from '../../utils/contentPublish';
 import { getContentCoverUrl } from '../../utils/gallery';
 import { SCREEN_PADDING, CARD_GAP } from '../../utils/layout';
+import { CACHE_KEY, CACHE_TTL, loadWithCache } from '../../utils/ttlCache';
 
 const FILTERS: { key: ContentType | 'all'; label: string; icon: string }[] = [
   { key: 'all', label: 'Все', icon: 'magic' },
@@ -329,8 +330,20 @@ export default function CatalogScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const loadCategories = async () => {
-    const data = await getCategories();
-    setCategories(data.slice(0, 25));
+    try {
+      const result = await loadWithCache({
+        key: CACHE_KEY.categories,
+        ttlMs: CACHE_TTL.categories,
+        fetcher: getCategories,
+        onCached: (cached) => setCategories(cached.slice(0, 25)),
+      });
+
+      if (!result.fromCache && result.value) {
+        setCategories(result.value.slice(0, 25));
+      }
+    } catch (err) {
+      console.error('Ошибка загрузки категорий:', err);
+    }
   };
 
   // Пропорции обложек: сначала из кэша, недостающие — запросом
@@ -362,25 +375,45 @@ export default function CatalogScreen() {
   };
 
   const loadContent = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+
+    const options: Parameters<typeof getContent>[0] = { limit: 50 };
+    if (activeFilter !== 'all') {
+      options.type = activeFilter;
+    }
+    if (activeCategory) {
+      options.category = activeCategory;
+    }
+
     try {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
+      // Кэш на фильтр: возврат к уже открытому фильтру показывается мгновенно
+      const result = await loadWithCache<{
+        items: ContentItem[];
+        sizes: Record<string, number>;
+      }>({
+        key: CACHE_KEY.catalogContent(activeFilter, activeCategory),
+        ttlMs: CACHE_TTL.content,
+        force: isRefresh,
+        fetcher: async () => {
+          const data = await getContent(options);
+          // Ждём размеры картинок: иначе колонки перестроятся уже после показа
+          const sizes = await resolveAspects(data);
+          return { items: data, sizes };
+        },
+        onCached: (cached) => {
+          setContent(cached.items);
+          setAspects(cached.sizes);
+          setError(null);
+          setLoading(false);
+        },
+      });
 
-      const options: Parameters<typeof getContent>[0] = { limit: 50 };
-      if (activeFilter !== 'all') {
-        options.type = activeFilter;
+      if (!result.fromCache && result.value) {
+        setContent(result.value.items);
+        setAspects(result.value.sizes);
+        setError(null);
       }
-      if (activeCategory) {
-        options.category = activeCategory;
-      }
-
-      const data = await getContent(options);
-      // Ждём размеры картинок: иначе колонки перестроятся уже после показа
-      const sizes = await resolveAspects(data);
-
-      setContent(data);
-      setAspects(sizes);
-      setError(null);
     } catch (err) {
       console.error('Ошибка загрузки каталога:', err);
       setError('Не удалось загрузить контент');

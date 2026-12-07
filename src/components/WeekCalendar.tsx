@@ -11,6 +11,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router/react-navigation';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
+import { CACHE_KEY, CACHE_TTL, loadWithCache } from '../utils/ttlCache';
 import { getSetting } from '../services/api';
 import {
   getWeekEvents,
@@ -151,19 +152,35 @@ export function WeekCalendar() {
   const weekDays = getWeekDays();
 
   const loadEvents = useCallback(async () => {
+    setLoading(true);
+
     try {
-      setLoading(true);
-      const calendarUrl = await getSetting('calendar_url');
+      // В кэш кладём и URL-признак, и события: фид Google меняется редко,
+      // а тянется отдельным запросом при каждом возврате на главную
+      const result = await loadWithCache<{ hasUrl: boolean; events: CalendarEvent[] }>({
+        key: CACHE_KEY.calendar,
+        ttlMs: CACHE_TTL.calendar,
+        fetcher: async () => {
+          const calendarUrl = await getSetting('calendar_url');
 
-      if (!calendarUrl || !calendarUrl.trim()) {
-        setHasUrl(false);
-        setLoading(false);
-        return;
+          if (!calendarUrl || !calendarUrl.trim()) {
+            return { hasUrl: false, events: [] };
+          }
+
+          const weekEvents = await getWeekEvents(calendarUrl);
+          return { hasUrl: true, events: weekEvents };
+        },
+        onCached: (cached) => {
+          setHasUrl(cached.hasUrl);
+          setEvents(cached.events);
+          setLoading(false);
+        },
+      });
+
+      if (!result.fromCache && result.value) {
+        setHasUrl(result.value.hasUrl);
+        setEvents(result.value.events);
       }
-
-      setHasUrl(true);
-      const weekEvents = await getWeekEvents(calendarUrl);
-      setEvents(weekEvents);
     } catch (error) {
       console.error('Ошибка загрузки событий:', error);
     } finally {

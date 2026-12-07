@@ -15,6 +15,7 @@ import { useAdmin } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { ThemeColors } from '../../utils/themeColors';
 import { SCREEN_PADDING } from '../../utils/layout';
+import { invalidateCache } from '../../utils/ttlCache';
 import { getSetting, setSetting } from '../../services/api';
 
 export default function CalendarSettingsScreen() {
@@ -181,6 +182,8 @@ export default function CalendarSettingsScreen() {
     try {
       setSaving(true);
       await setSetting('calendar_url', calendarUrl.trim());
+      // Новый URL должен подхватиться сразу, а не после истечения TTL
+      invalidateCache('calendar');
       Alert.alert('Успех', 'Настройки календаря сохранены');
     } catch (error) {
       console.error('Ошибка сохранения:', error);

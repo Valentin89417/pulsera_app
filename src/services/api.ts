@@ -23,6 +23,7 @@ import {
 } from '../types/quiet';
 import { deleteContentFiles } from '../utils/upload';
 import { removeDownload } from '../utils/offlineCache';
+import { invalidateCache } from '../utils/ttlCache';
 
 // Типы для таблиц
 type Profile = Database['public']['Tables']['profiles']['Row'];
@@ -241,6 +242,10 @@ export const createContent = async (data: {
       return null;
     }
 
+    // Главная и каталог закэшированы: после публикации показываем сразу
+    invalidateCache('content');
+    invalidateCache('categories');
+
     return newContent;
   } catch (error) {
     console.error('Неожиданная ошибка при создании контента:', error);
@@ -265,6 +270,9 @@ export const updateContent = async (
       console.error('Ошибка обновления контента:', error.message);
       return null;
     }
+
+    invalidateCache('content');
+    invalidateCache('categories');
 
     return data;
   } catch (error) {
@@ -305,6 +313,9 @@ export const deleteContent = async (contentId: string): Promise<boolean> => {
 
     // Удаляем локальный кэш (скачанные файлы)
     await removeDownload(contentId);
+
+    invalidateCache('content');
+    invalidateCache('categories');
 
     return true;
   } catch (error) {
@@ -1442,6 +1453,8 @@ export const createAfishaBanner = async (
       return null;
     }
 
+    invalidateCache('afisha');
+
     return data;
   } catch (error) {
     console.error('Неожиданная ошибка при создании баннера:', error);
@@ -1465,6 +1478,8 @@ export const updateAfishaBanner = async (
       return false;
     }
 
+    invalidateCache('afisha');
+
     return true;
   } catch (error) {
     console.error('Неожиданная ошибка при обновлении баннера:', error);
@@ -1485,6 +1500,8 @@ export const deleteAfishaBanner = async (id: string): Promise<boolean> => {
       return false;
     }
 
+    invalidateCache('afisha');
+
     return true;
   } catch (error) {
     console.error('Неожиданная ошибка при удалении баннера:', error);
@@ -1503,6 +1520,7 @@ export const reorderAfishaBanners = async (ids: string[]): Promise<boolean> => {
     );
 
     await Promise.all(updates);
+    invalidateCache('afisha');
     return true;
   } catch (error) {
     console.error('Неожиданная ошибка при сортировке баннеров:', error);

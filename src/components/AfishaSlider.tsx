@@ -17,6 +17,7 @@ import { getActiveBanners } from '../services/api';
 import { AfishaBanner } from '../types/content';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeColors } from '../utils/themeColors';
+import { CACHE_KEY, CACHE_TTL, loadWithCache } from '../utils/ttlCache';
 
 // Баннер выходит за горизонтальные отступы ленты главной — на всю ширину экрана
 const CONTENT_PADDING = 8;
@@ -39,8 +40,20 @@ export function AfishaSlider() {
   const flatListRef = useRef<FlatList>(null);
 
   const loadBanners = async () => {
-    const data = await getActiveBanners();
-    setBanners(data);
+    try {
+      const result = await loadWithCache({
+        key: CACHE_KEY.afisha,
+        ttlMs: CACHE_TTL.afisha,
+        fetcher: getActiveBanners,
+        onCached: setBanners,
+      });
+
+      if (!result.fromCache && result.value) {
+        setBanners(result.value);
+      }
+    } catch (error) {
+      console.error('Ошибка загрузки афиши:', error);
+    }
   };
 
   useFocusEffect(

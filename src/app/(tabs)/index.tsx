@@ -27,6 +27,7 @@ import { ThemeColors } from '../../utils/themeColors';
 import { isScheduled } from '../../utils/contentPublish';
 import { getContentCoverUrl } from '../../utils/gallery';
 import { SCREEN_PADDING, CARD_GAP } from '../../utils/layout';
+import { CACHE_KEY, CACHE_TTL, loadWithCache } from '../../utils/ttlCache';
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
@@ -283,14 +284,28 @@ export default function HomeScreen() {
 
   // Загрузка контента
   const loadContent = async (isRefresh = false) => {
-    try {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
 
+    try {
       // Последние 4 материала — остальное в каталоге
-      const data = await getContent({ limit: 4 });
-      setContent(data);
-      setError(null);
+      const result = await loadWithCache({
+        key: CACHE_KEY.homeContent,
+        ttlMs: CACHE_TTL.content,
+        force: isRefresh,
+        fetcher: () => getContent({ limit: 4 }),
+        // Кэш есть: показываем сразу, спиннер не нужен
+        onCached: (cached) => {
+          setContent(cached);
+          setError(null);
+          setLoading(false);
+        },
+      });
+
+      if (!result.fromCache && result.value) {
+        setContent(result.value);
+        setError(null);
+      }
     } catch (err) {
       console.error('Ошибка загрузки контента:', err);
       setError('Не удалось загрузить контент');
@@ -301,8 +316,20 @@ export default function HomeScreen() {
   };
 
   const loadCategories = async () => {
-    const data = await getCategories();
-    setCategories(data.slice(0, 25));
+    try {
+      const result = await loadWithCache({
+        key: CACHE_KEY.categories,
+        ttlMs: CACHE_TTL.categories,
+        fetcher: getCategories,
+        onCached: (cached) => setCategories(cached.slice(0, 25)),
+      });
+
+      if (!result.fromCache && result.value) {
+        setCategories(result.value.slice(0, 25));
+      }
+    } catch (err) {
+      console.error('Ошибка загрузки категорий:', err);
+    }
   };
 
   useFocusEffect(
