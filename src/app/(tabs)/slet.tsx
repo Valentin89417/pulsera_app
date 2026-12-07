@@ -27,8 +27,6 @@ const SECTIONS: SletSection[] = [
     icon: 'question-circle',
     route: '/slet/quiet-question',
   },
-  // «Обмен силой» скрыт до реализации сценария: экран /slet/power-exchange
-  // остался, но в списке разделов его нет
   {
     key: 'chat',
     title: 'Пожужжим',
